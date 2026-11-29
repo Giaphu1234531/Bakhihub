@@ -1,6 +1,6 @@
 -- ==============================================================================
 -- BAKHI HUB - FULL ANIMATION VERSION (HIDDEN BOOT) + MULTI-LANGUAGE
--- THROW FOOD FOR ANIMALS V1.5 (THANKSGIVING AUTO COOK + SELECT FOOD + FIXED AUTO BUY FOOD)
+-- THROW FOOD FOR ANIMALS V1.8 (AUTO INDEX + AUTO DEEP FREEZE + SELECT FOOD)
 -- ==============================================================================
 
 local Players = game:GetService("Players")
@@ -24,12 +24,12 @@ local Langs = {
 		StatusInvalid = "Invalid key! Click GET KEY to obtain one.", StatusExpired = "This key has expired! Click GET KEY for a new one.",
 		StatusEmpty = "Please enter a key first!", StatusSuccess = "Key verified successfully!", BtnSubmit = "SUBMIT KEY", BtnChecking = "CHECKING...",
 		BtnSuccess = "SUCCESS", BtnExpired = "EXPIRED", BtnRetry = "RETRY", BtnGetKey = "GET KEY", BtnDiscord = "JOIN DISCORD", Placeholder = "Paste BAKHI-XXXX key here...",
-		MainTab = "Main", EventTab = "Event", SettingsTab = "Settings", ThrowSec = "Throw", AutoThrow = "Auto Throw", SelectFood = "Select Food",
+		MainTab = "Main", EventTab = "Event", SettingsTab = "Settings", ThrowSec = "Throw", AutoThrow = "Auto Throw", AutoIndex = "Auto Index", SelectFood = "Select Food",
 		TrainSec = "Training", AutoTrain = "Auto Training",
 		AutoUpStand = "Auto Upgrade Stand", PetSec = "Auto Sell", AutoSellPets = "Auto Sell Pets", FilterRarities = "Filter Sell Rarities", FilterMutations = "Filter Sell Mutations",
 		PlotSec = "Plot & Shop", AutoUpFence = "Auto Upgrade Fence", AutoBuyFood = "Auto Buy Food", AutoEquipBest = "Auto Equip Best",
-		ThanksgivingSec = "Thanksgiving Feast", AutoCook = "Auto Cook", SelectSandwiches = "Select Sandwiches",
-		NextFeast = "Next Feast (UTC+7)", FeastIngredients = "Ingredients",
+		DeepFreezeSec = "Deep Freeze", AutoDeepFreeze = "Auto Deep Freeze",
+		DFStatusActive = "Status: ACTIVE", DFStatusBoss = "Status: BOSS FIGHT", DFStatusNext = "Status: Next in", DFStatusClosed = "Status: Closed", DFPieces = "Pieces",
 		OfflineSec = "Offline Rewards", ClaimWelcome = "Claim Welcome Back", InterfaceSec = "Interface", Effects = "UI Effects", GlassDensity = "Glass Density",
 		UtilSec = "Utility", AntiAFK = "Anti AFK", TroubleSec = "Troubleshooting", FixMovement = "Fix Movement (Unstuck)", LangSec = "Language", SelectLang = "Select Language",
 		NotifLoaded = "Loaded successfully! Have fun!", NotifClaimed = "Auto claimed Offline Earnings!", NotifFix = "Movement and camera locks removed!", NotifLangSaved = "Language updated successfully!"
@@ -40,12 +40,12 @@ local Langs = {
 		StatusInvalid = "Key không hợp lệ! Bấm LẤY KEY để nhận.", StatusExpired = "Key này đã hết hạn! Bấm LẤY KEY để nhận mới.",
 		StatusEmpty = "Vui lòng nhập key trước!", StatusSuccess = "Xác thực thành công!", BtnSubmit = "XÁC NHẬN", BtnChecking = "ĐANG XỬ LÝ...",
 		BtnSuccess = "THÀNH CÔNG", BtnExpired = "HẾT HẠN", BtnRetry = "THỬ LẠI", BtnGetKey = "LẤY KEY", BtnDiscord = "THAM GIA DISCORD", Placeholder = "Dán mã key BAKHI-XXXX vào đây...",
-		MainTab = "Chức Năng", EventTab = "Sự Kiện", SettingsTab = "Cài Đặt", ThrowSec = "Ném", AutoThrow = "Tự Động Ném", SelectFood = "Chọn Loại Thức Ăn",
+		MainTab = "Chức Năng", EventTab = "Sự Kiện", SettingsTab = "Cài Đặt", ThrowSec = "Ném", AutoThrow = "Tự Động Ném", AutoIndex = "Tự Động Index", SelectFood = "Chọn Loại Thức Ăn",
 		TrainSec = "Huấn Luyện", AutoTrain = "Tự Động Tập Luyện",
 		AutoUpStand = "Tự Nâng Cấp Xà", PetSec = "Tự Động Bán", AutoSellPets = "Tự Động Bán Thú", FilterRarities = "Lọc Độ Hiếm Bán", FilterMutations = "Lọc Đột Biến Bán",
 		PlotSec = "Đất & Cửa Hàng", AutoUpFence = "Tự Nâng Cấp Rào", AutoBuyFood = "Tự Mua Thức Ăn", AutoEquipBest = "Tự Trang Bị Tốt Nhất",
-		ThanksgivingSec = "Lễ Tạ Ơn (Feast)", AutoCook = "Tự Động Nấu", SelectSandwiches = "Chọn Loại Bánh",
-		NextFeast = "Sự kiện tiếp theo (UTC+7)", FeastIngredients = "Nguyên liệu",
+		DeepFreezeSec = "Sự Kiện Deep Freeze", AutoDeepFreeze = "Tự Động Deep Freeze",
+		DFStatusActive = "Trạng thái: ĐANG ĐÓNG BĂNG", DFStatusBoss = "Trạng thái: ĐÁNH BOSS", DFStatusNext = "Trạng thái: Đợt sau", DFStatusClosed = "Trạng thái: Chưa mở", DFPieces = "Mảnh",
 		OfflineSec = "Quà Rời Mạng", ClaimWelcome = "Nhận Quà Chào Mừng", InterfaceSec = "Giao Diện UI", Effects = "Mức Độ Hiệu Ứng", GlassDensity = "Độ Mờ Kính (Nền)",
 		UtilSec = "Tiện Ích", AntiAFK = "Chống Kích Hoạt Động (Anti AFK)", TroubleSec = "Sửa Lỗi", FixMovement = "Sửa Lỗi Kẹt Di Chuyển", LangSec = "Ngôn Ngữ", SelectLang = "Chọn Ngôn Ngữ",
 		NotifLoaded = "Tải thành công! Chúc chơi vui vẻ!", NotifClaimed = "Đã tự động nhận tiền Offline!", NotifFix = "Đã xóa khóa góc nhìn và di chuyển!", NotifLangSaved = "Chuyển đổi ngôn ngữ thành công!"
@@ -968,7 +968,7 @@ local function loadMainScript()
 		return W
 	end
 
-	local W = L:Window({Title = T("Title"), Subtitle = "Throw Food For Animals V1.5", Config = `Setting_{LocalPlayer.Name}`})
+	local W = L:Window({Title = T("Title"), Subtitle = "Throw Food For Animals V1.8", Config = `Setting_{LocalPlayer.Name}`})
 	local tabMain = W:Tab({Name = T("MainTab")})
 	RegT(tabMain, "MainTab", "Tab")
 	local tabEvent = W:Tab({Name = T("EventTab")})
@@ -1033,14 +1033,22 @@ local function loadMainScript()
 	local TrainingController = TrainingModule and safeRequire(TrainingModule)
 	local ClientStateModule = safeRequire(findController("ClientState"))
 	local DataController = safeRequire(findController("DataController"))
+	local DeepFreezeWorld = safeRequire(findController("DeepFreezeWorld"))
+	local IceMonsterEventController = safeRequire(findController("IceMonsterEventController"))
 
 	local FoodsConfig = safeRequire(ReplicatedStorage:WaitForChild("Config"):WaitForChild("FoodsConfig"))
 	local StandsConfig = safeRequire(ReplicatedStorage:WaitForChild("Config"):WaitForChild("StandsConfig"))
 	local FenceConfig = safeRequire(ReplicatedStorage:WaitForChild("Config"):WaitForChild("FenceConfig"))
 	local AnimalEconomy = safeRequire(ReplicatedStorage:WaitForChild("Config"):WaitForChild("AnimalEconomy"))
 	local RarityConfig = safeRequire(ReplicatedStorage:WaitForChild("Config"):WaitForChild("RarityConfig"))
-	local ThanksgivingConfig = safeRequire(ReplicatedStorage:WaitForChild("Config"):FindFirstChild("ThanksgivingConfig"))
-	local ThanksgivingShared = safeRequire(ReplicatedStorage:WaitForChild("Shared"):FindFirstChild("Thanksgiving"))
+	local AreasConfig = safeRequire(ReplicatedStorage:WaitForChild("Config"):FindFirstChild("AreasConfig"))
+	local LevelConfig = safeRequire(ReplicatedStorage:WaitForChild("Config"):FindFirstChild("LevelConfig"))
+	local GameConfig = safeRequire(ReplicatedStorage:WaitForChild("Config"):FindFirstChild("GameConfig"))
+	local DeepFreezeConfig = safeRequire(ReplicatedStorage:WaitForChild("Config"):FindFirstChild("DeepFreezeConfig"))
+	local DeepFreezeShared = safeRequire(ReplicatedStorage:WaitForChild("Shared"):FindFirstChild("DeepFreeze"))
+	local AnimalsData = safeRequire(ReplicatedStorage:FindFirstChild("AnimalsData"))
+	local AreaUtil = safeRequire(ReplicatedStorage:WaitForChild("Shared"):FindFirstChild("AreaUtil"))
+	local AnimalRoll = safeRequire(ReplicatedStorage:WaitForChild("Shared"):FindFirstChild("AnimalRoll"))
 
 	local FoodNameList = {}
 	local FoodIndexByName = {}
@@ -1066,20 +1074,29 @@ local function loadMainScript()
 	end
 	buildFoodOptions()
 
-	local RarityList = {"Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Secret", "Divine", "Celestial", "Eternal", "Cosmic", "Supreme"}
-	local MutationList = {"None", "Gold", "Diamond", "Emerald", "Ruby", "Rainbow", "Champion"}
-	local SandwichOrderList = {"Regular", "Big", "Mega"}
+	local RarityList = {"Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Secret", "Divine", "Celestial", "Eternal", "Cosmic", "Supreme", "Sovereign", "Astral"}
+	local MutationList = {"None", "Gold", "Diamond", "Emerald", "Ruby", "Rainbow", "Champion", "Lucid", "Gobble", "Glacial", "Dream"}
 
 	local configState = {
-		AutoThrow = false, SelectedFoods = {}, AutoTrain = false, AutoUpgradeStand = false, AutoUpgradeFence = false,
+		AutoThrow = false, AutoIndex = false, SelectedFoods = {}, AutoTrain = false, AutoUpgradeStand = false, AutoUpgradeFence = false,
 		AutoBuyFood = false, AutoSellPet = false, SellRarities = {"Common", "Uncommon"},
 		SellMutations = {"None"}, AutoEquip = false,
-		AutoCook = false, CookOrders = {"Mega", "Big", "Regular"},
+		AutoDeepFreeze = false,
 		AntiAFK = true, Running = true
 	}
 	local busy = { action = false }
+	local indexState = {
+		modifiedPower = false
+	}
+	local dfState = {
+		modifiedPower = false,
+		lastPlaceCall = 0,
+		lastTalkCall = 0,
+		lastCubeTap = 0,
+		heldLeft = false,
+		heldRight = false
+	}
 	local foodCycleIdx = 0
-	local cookState = { inFlight = false, lastCall = 0, cooldown = 1.15, lastTalkCall = 0 }
 
 	LocalPlayer.Idled:Connect(function()
 		if configState.AntiAFK then
@@ -1090,6 +1107,22 @@ local function loadMainScript()
 		end
 	end)
 
+	local function releaseBossControls()
+		pcall(function()
+			local vim = game:GetService("VirtualInputManager")
+			if vim then
+				if dfState.heldLeft then
+					vim:SendKeyEvent(false, Enum.KeyCode.A, false, game)
+				end
+				if dfState.heldRight then
+					vim:SendKeyEvent(false, Enum.KeyCode.D, false, game)
+				end
+			end
+		end)
+		dfState.heldLeft = false
+		dfState.heldRight = false
+	end
+
 	local function resetMovementLock()
 		pcall(function()
 			local hrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
@@ -1098,6 +1131,7 @@ local function loadMainScript()
 			if clientState and (clientState.Busy == "Throw" or clientState.Busy == "Training") then clientState.Busy = nil end
 			busy.action = false
 		end)
+		releaseBossControls()
 	end
 
 	task.spawn(function()
@@ -1121,8 +1155,27 @@ local function loadMainScript()
 
 	local secThrow = tabMain:Section({Name = T("ThrowSec")})
 	RegT(secThrow, "ThrowSec", "Section")
-	local togThrow = tabMain:Toggle({Name = T("AutoThrow"), Default = false, Flag = "AutoThrow", Callback = function(v) configState.AutoThrow = v if not v then resetMovementLock() end end})
+	local togThrow = tabMain:Toggle({
+		Name = T("AutoThrow"), Default = false, Flag = "AutoThrow",
+		Callback = function(v)
+			configState.AutoThrow = v
+			if not v and not configState.AutoDeepFreeze then resetMovementLock() end
+		end
+	})
 	RegT(togThrow, "AutoThrow", "Normal")
+	local togAutoIndex = tabMain:Toggle({
+		Name = T("AutoIndex"), Default = false, Flag = "AutoIndex",
+		Callback = function(v)
+			configState.AutoIndex = v
+			if not v and indexState.modifiedPower then
+				indexState.modifiedPower = false
+				task.spawn(function()
+					pcall(function() RemotesModule.Invoke("Player_SetThrowPower", 0) end)
+				end)
+			end
+		end
+	})
+	RegT(togAutoIndex, "AutoIndex", "Normal")
 	local ddSelectFood = tabMain:Dropdown({
 		Name = T("SelectFood"), Options = FoodNameList, Multi = true, Default = {}, Flag = "SelectedFoods",
 		Callback = function(v)
@@ -1157,35 +1210,29 @@ local function loadMainScript()
 	local togEquipBest = tabMain:Toggle({Name = T("AutoEquipBest"), Default = false, Flag = "AutoEquip", Callback = function(v) configState.AutoEquip = v end})
 	RegT(togEquipBest, "AutoEquipBest", "Normal")
 
-	-- [[ UI - EVENT TAB (THANKSGIVING FEAST AUTO COOK & COUNTDOWN) ]] --
-	local function getVietnamNextFeastCountdown()
-		local nowUtc = DateTime.now().UnixTimestamp
-		local vnTime = nowUtc + 7 * 3600
-		local vnDate = os.date("!*t", vnTime)
-		local secInHour = vnDate.min * 60 + vnDate.sec
-		local remaining = (secInHour < 1800) and (1800 - secInHour) or (3600 - secInHour)
-		local hrs = math.floor(remaining / 3600)
-		local mins = math.floor((remaining % 3600) / 60)
-		local secs = remaining % 60
-		return string.format("%02d:%02d:%02d", hrs, mins, secs)
-	end
-
-	local secThanksgiving = tabEvent:Section({Name = T("ThanksgivingSec")})
-	RegT(secThanksgiving, "ThanksgivingSec", "Section")
-	local feastStatusLabel = tabEvent:Label({ Text = T("NextFeast") .. ": " .. getVietnamNextFeastCountdown() .. " | " .. T("FeastIngredients") .. ": 0" })
-	local togAutoCook = tabEvent:Toggle({
-		Name = T("AutoCook"), Default = false, Flag = "AutoCook",
+	-- [[ UI - EVENT TAB (UNIFIED AUTO DEEP FREEZE) ]] --
+	local secDeepFreeze = tabEvent:Section({Name = T("DeepFreezeSec")})
+	RegT(secDeepFreeze, "DeepFreezeSec", "Section")
+	local dfStatusLabel = tabEvent:Label({ Text = T("DFStatusClosed") .. " | " .. T("DFPieces") .. ": 0/16" })
+	local togAutoDeepFreeze = tabEvent:Toggle({
+		Name = T("AutoDeepFreeze"), Default = false, Flag = "AutoDeepFreeze",
 		Callback = function(v)
-			configState.AutoCook = v
-			if v then cookState.cooldown = 1.15 end
+			configState.AutoDeepFreeze = v
+			if not v then
+				releaseBossControls()
+				if dfState.modifiedPower then
+					dfState.modifiedPower = false
+					task.spawn(function()
+						pcall(function() RemotesModule.Invoke("Player_SetThrowPower", 0) end)
+					end)
+				end
+				if not configState.AutoThrow and not configState.AutoTrain then
+					resetMovementLock()
+				end
+			end
 		end
 	})
-	RegT(togAutoCook, "AutoCook", "Normal")
-	local ddCookTypes = tabEvent:Dropdown({
-		Name = T("SelectSandwiches"), Options = SandwichOrderList, Multi = true, Default = {"Mega", "Big", "Regular"}, Flag = "CookOrders",
-		Callback = function(v) configState.CookOrders = v or {} end
-	})
-	RegT(ddCookTypes, "SelectSandwiches", "Normal")
+	RegT(togAutoDeepFreeze, "AutoDeepFreeze", "Normal")
 
 	local secUtil = tabSettings:Section({Name = T("UtilSec")})
 	RegT(secUtil, "UtilSec", "Section")
@@ -1255,9 +1302,9 @@ local function loadMainScript()
 	end
 
 	local function equipSelectedFoodForThrow()
-		if not configState.SelectedFoods or #configState.SelectedFoods == 0 then return end
+		if not configState.SelectedFoods or #configState.SelectedFoods == 0 then return false end
 		local dataCtrl = DataController or safeRequire(findController("DataController"))
-		if not dataCtrl then return end
+		if not dataCtrl then return false end
 
 		local ownedSelected = {}
 		for _, foodName in ipairs(configState.SelectedFoods) do
@@ -1273,7 +1320,7 @@ local function loadMainScript()
 			end
 		end
 
-		if #ownedSelected == 0 then return end
+		if #ownedSelected == 0 then return false end
 		foodCycleIdx = (foodCycleIdx % #ownedSelected) + 1
 		local targetFoodIdx = ownedSelected[foodCycleIdx]
 
@@ -1282,170 +1329,696 @@ local function loadMainScript()
 		if currentlyEquipped ~= targetFoodIdx then
 			pcall(function() RemotesModule.Invoke("Shop_Equip", targetFoodIdx) end)
 		end
+		return true
 	end
 
-	-- [[ THANKSGIVING FEAST HELPERS ]] --
-	local function getThanksgivingData(dataCtrl)
-		local ctrl = dataCtrl or DataController or safeRequire(findController("DataController"))
-		if not ctrl then return {} end
-		local raw = nil
-		pcall(function() raw = ctrl:Get("Thanksgiving") end)
-		return type(raw) == "table" and raw or {}
-	end
-
-	local function getTotalIngredients(tgData)
-		if ThanksgivingShared and type(ThanksgivingShared.TotalIngredients) == "function" then
-			local ok, total = pcall(ThanksgivingShared.TotalIngredients, tgData)
-			if ok and type(total) == "number" then return total end
+	-- [[ AUTO INDEX TARGET CONTROLLER FOR NORMAL AUTO THROW ]] --
+	local function getOwnedFoodsList(dataCtrl)
+		local owned = {}
+		local count = 0
+		if FoodsConfig then
+			pcall(function() count = FoodsConfig.Count() end)
+			if count == 0 then pcall(function() count = FoodsConfig.CountAll() end) end
 		end
-		local ing = type(tgData.Ingredients) == "table" and tgData.Ingredients or {}
-		local sp = math.max(0, math.floor(tonumber(ing.SweetPotato) or 0))
-		local cs = math.max(0, math.floor(tonumber(ing.CranberrySauce) or 0))
-		local cb = math.max(0, math.floor(tonumber(ing.Cornbread) or 0))
-		return sp + cs + cb
-	end
+		if count == 0 then count = 54 end
 
-	local function getRequiredIngredients(orderKey)
-		if ThanksgivingConfig and type(ThanksgivingConfig.Order) == "function" then
-			local ok, ord = pcall(ThanksgivingConfig.Order, orderKey)
-			if ok and type(ord) == "table" and type(ord.Ingredients) == "number" then
-				return ord.Ingredients
+		for i = 1, count do
+			local isLocked = false
+			if FoodsConfig and type(FoodsConfig.IsLocked) == "function" then
+				pcall(function() isLocked = FoodsConfig.IsLocked(i) end)
+			end
+			if not isLocked then
+				local isOwned = (i == 1)
+				if not isOwned and dataCtrl then
+					pcall(function() isOwned = (dataCtrl:GetPath("OwnedFoods." .. i) == true) end)
+				end
+				if isOwned then
+					local fData = nil
+					if FoodsConfig then
+						pcall(function() fData = FoodsConfig.Get(i) or FoodsConfig.GetAny(i) end)
+					end
+					if fData then
+						table.insert(owned, {
+							Index = fData.Index or i,
+							Bait = fData.Bait or i,
+							Name = fData.Name or ("Food " .. i)
+						})
+					end
+				end
 			end
 		end
-		local fallback = { Regular = 3, Big = 6, Mega = 9 }
-		return fallback[orderKey]
+		if #owned == 0 then
+			table.insert(owned, { Index = 1, Bait = 1, Name = "Carrot" })
+		end
+		return owned
 	end
 
-	local function canCookOrder(tgData, orderKey)
-		local req = getRequiredIngredients(orderKey)
-		if not req then return false end
-		if ThanksgivingShared and type(ThanksgivingShared.CanCook) == "function" then
-			local ok, res = pcall(ThanksgivingShared.CanCook, tgData, orderKey)
-			if ok then return res == true end
-		end
-		return getTotalIngredients(tgData) >= req
-	end
+	local function findBestPlanForIndexTarget(areaIndex, targetRank, ownedFoods, minPower, maxPower)
+		if not (AreaUtil and GameConfig and GameConfig.Throw) then return nil end
+		local okGeom, areaGeom = pcall(AreaUtil.Get, areaIndex)
+		if not okGeom or type(areaGeom) ~= "table" then return nil end
 
-	local function isThanksgivingOpen()
-		local eligible = true
-		if ThanksgivingShared and type(ThanksgivingShared.IsEligible) == "function" then
-			local ok, res = pcall(ThanksgivingShared.IsEligible, LocalPlayer)
-			if ok then eligible = (res == true) end
-		end
-		if not eligible then return false end
-		if ThanksgivingShared and type(ThanksgivingShared.State) == "function" then
-			local ok, st = pcall(ThanksgivingShared.State)
-			if ok and type(st) == "table" then return st.Open == true end
-		end
-		return workspace:FindFirstChild("ThanksgivingPicnic") ~= nil
-	end
+		local okLaunch, launchPos = pcall(AreaUtil.GetLaunchPosition)
+		if not okLaunch or typeof(launchPos) ~= "Vector3" then return nil end
 
-	local function getThanksgivingChefPosition()
-		local picnic = workspace:FindFirstChild("ThanksgivingPicnic")
-		if not picnic then return nil end
-		local promptAnchor = picnic:FindFirstChild("OpenPromptAnchor", true)
-		if promptAnchor and promptAnchor:IsA("BasePart") then
-			return promptAnchor.Position + Vector3.new(0, 3, 0)
+		local meterBonus = GameConfig.Throw.MeterBonusStuds or 20
+		local edgeMargin = GameConfig.Throw.LandingEdgeMargin or 8
+		local areaLen = math.max(areaGeom.ZStart - areaGeom.ZEnd, 1)
+
+		local minTotalDist = (launchPos.Z - areaGeom.ZStart) + edgeMargin
+		local maxTotalDist = (launchPos.Z - areaGeom.ZEnd) - edgeMargin
+		if maxTotalDist < minTotalDist then
+			local mid = (launchPos.Z - areaGeom.ZStart) + areaLen * 0.5
+			minTotalDist, maxTotalDist = mid, mid
 		end
-		local chef = picnic:FindFirstChild("TurkeyChef")
-		if chef then
-			local part = chef.PrimaryPart or chef:FindFirstChild("Head") or chef:FindFirstChildWhichIsA("BasePart")
-			if part then return part.Position + Vector3.new(0, 3, 3) end
+
+		local bestFoodIdx = nil
+		local bestPower = nil
+		local bestWeight = -1
+
+		local candidateDepths = { 0.22, 0.50, 0.82 }
+		for _, depthTarget in ipairs(candidateDepths) do
+			local desiredTotalDist = (launchPos.Z - areaGeom.ZStart) + areaLen * depthTarget
+			desiredTotalDist = math.clamp(desiredTotalDist, minTotalDist, maxTotalDist)
+
+			local rawPower = math.floor(desiredTotalDist - meterBonus + 0.5)
+			local clampedPower = math.clamp(rawPower, minPower, maxPower)
+			local actualTotalDist = clampedPower + meterBonus
+			local actualZ = launchPos.Z - actualTotalDist
+
+			local landedArea = areaIndex
+			pcall(function() landedArea = AreaUtil.GetAreaIndexForZ(actualZ) end)
+			if landedArea == areaIndex then
+				local actualDepth = math.clamp((areaGeom.ZStart - actualZ) / areaLen, 0, 1)
+				for _, food in ipairs(ownedFoods) do
+					local w = 0
+					if AnimalRoll and type(AnimalRoll.Weights) == "function" then
+						local okW, weights = pcall(AnimalRoll.Weights, food.Bait, areaIndex, actualDepth)
+						if okW and type(weights) == "table" then
+							w = tonumber(weights[targetRank]) or 0
+						end
+					else
+						local baitBase = 2 * (areaIndex - 1)
+						local diff = math.abs((food.Bait - baitBase) - (targetRank / 3))
+						w = 1 / (1 + diff)
+					end
+
+					if w > bestWeight then
+						bestWeight = w
+						bestFoodIdx = food.Index
+						bestPower = clampedPower
+					end
+				end
+			end
+		end
+
+		if bestFoodIdx and bestPower and bestWeight > 0 then
+			return bestFoodIdx, bestPower, bestWeight
 		end
 		return nil
 	end
 
-	local function updateFeastCountdownLabel()
-		local tgData = getThanksgivingData()
-		local totalIng = getTotalIngredients(tgData)
-		local countdown = getVietnamNextFeastCountdown()
-		feastStatusLabel:Set(T("NextFeast") .. ": " .. countdown .. " | " .. T("FeastIngredients") .. ": " .. tostring(totalIng))
+	local function resolveNextAutoIndexPlan(dataCtrl)
+		if not (dataCtrl and AreasConfig and AnimalsData and AreaUtil and LevelConfig and GameConfig) then
+			return nil
+		end
+
+		local rawIndex = nil
+		pcall(function() rawIndex = dataCtrl:Get("Index") end)
+		if type(rawIndex) ~= "table" then return nil end
+
+		local level = 1
+		pcall(function() level = dataCtrl:Get("Level") or 1 end)
+		local maxPower = LevelConfig.ThrowPowerForLevel(level)
+		local minPower = math.min(LevelConfig.MinThrowPower, maxPower)
+		local meterBonus = GameConfig.Throw.MeterBonusStuds or 20
+		local maxDist = maxPower + meterBonus
+
+		local areaCount = 0
+		pcall(function() areaCount = AreaUtil.Count() end)
+		if areaCount <= 0 then return nil end
+
+		local maxReachable = 1
+		pcall(function() maxReachable = AreaUtil.MaxReachableArea(maxDist) end)
+		maxReachable = math.clamp(maxReachable, 1, areaCount)
+
+		local ownedFoods = getOwnedFoodsList(dataCtrl)
+
+		for areaIdx = 1, maxReachable do
+			local areaCfg = AreasConfig.Get(areaIdx)
+			if areaCfg and type(areaCfg.Key) == "string" then
+				local areaAnimals = AnimalsData[areaCfg.Key]
+				if type(areaAnimals) == "table" then
+					for rank, entry in ipairs(areaAnimals) do
+						if type(entry) == "table" and type(entry.ModelName) == "string" then
+							if rawIndex[entry.ModelName] ~= true then
+								local foodIdx, targetPower, weight = findBestPlanForIndexTarget(areaIdx, rank, ownedFoods, minPower, maxPower)
+								if foodIdx and targetPower then
+									return {
+										AreaIndex = areaIdx,
+										AreaKey = areaCfg.Key,
+										Rank = rank,
+										ModelName = entry.ModelName,
+										Name = entry.Name or entry.ModelName,
+										FoodIndex = foodIdx,
+										TargetPower = targetPower,
+										MaxPower = maxPower,
+										Weight = weight
+									}
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+
+		return nil
 	end
 
-	onLanguageUpdated = updateFeastCountdownLabel
-	pcall(updateFeastCountdownLabel)
+	local function prepareThrowTarget(dataCtrl)
+		if configState.AutoIndex then
+			local plan = resolveNextAutoIndexPlan(dataCtrl)
+			if plan then
+				local curFood = 1
+				pcall(function() curFood = dataCtrl:Get("EquippedFood") or 1 end)
+				if curFood ~= plan.FoodIndex then
+					local eqRes = RemotesModule.Invoke("Shop_Equip", plan.FoodIndex)
+					if eqRes and eqRes.Ok then
+						task.wait(0.1)
+					end
+				end
+
+				local level = 1
+				pcall(function() level = dataCtrl:Get("Level") or 1 end)
+				local curEffective = LevelConfig.EffectiveThrowPower(level, dataCtrl:Get("ThrowPower"))
+				if math.abs(curEffective - plan.TargetPower) >= 1 then
+					local powerArg = (plan.TargetPower >= plan.MaxPower) and 0 or plan.TargetPower
+					local pwRes = RemotesModule.Invoke("Player_SetThrowPower", powerArg)
+					if pwRes and pwRes.Ok then
+						indexState.modifiedPower = (powerArg ~= 0)
+						task.wait(0.1)
+					end
+				end
+				return
+			end
+		end
+
+		if indexState.modifiedPower then
+			indexState.modifiedPower = false
+			pcall(function() RemotesModule.Invoke("Player_SetThrowPower", 0) end)
+			task.wait(0.08)
+		end
+		equipSelectedFoodForThrow()
+	end
+
+	-- [[ DEEP FREEZE + ICE MONSTER UNIFIED HELPERS ]] --
+	local function getDeepFreezeData(dataCtrl)
+		local ctrl = dataCtrl or DataController or safeRequire(findController("DataController"))
+		if not ctrl then return {} end
+		local raw = nil
+		pcall(function() raw = ctrl:Get("DeepFreeze") end)
+		return type(raw) == "table" and raw or {}
+	end
+
+	local function getDeepFreezeState()
+		if DeepFreezeShared and type(DeepFreezeShared.State) == "function" then
+			local ok, st = pcall(DeepFreezeShared.State)
+			if ok and type(st) == "table" then return st end
+		end
+		return { Open = false, Active = false }
+	end
+
+	local function isDeepFreezeEligible()
+		if DeepFreezeShared and type(DeepFreezeShared.IsEligible) == "function" then
+			local ok, res = pcall(DeepFreezeShared.IsEligible, LocalPlayer)
+			if ok then return res == true end
+		end
+		return LocalPlayer:GetAttribute("DeepFreeze") == true
+	end
+
+	local function getDeepFreezeCounts(dfData)
+		local placed, held, total = 0, 0, 16
+		if DeepFreezeShared then
+			if type(DeepFreezeShared.PlacedCount) == "function" then
+				pcall(function() placed = DeepFreezeShared.PlacedCount(dfData) end)
+			end
+			if type(DeepFreezeShared.HeldCount) == "function" then
+				pcall(function() held = DeepFreezeShared.HeldCount(dfData) end)
+			end
+			if type(DeepFreezeShared.TotalPieces) == "function" then
+				pcall(function() total = DeepFreezeShared.TotalPieces() end)
+			end
+		end
+		return placed, held, total
+	end
+
+	local function isIceMonsterBossActive()
+		if IceMonsterEventController and type(IceMonsterEventController.GetIsActive) == "function" then
+			local ok, active = pcall(IceMonsterEventController.GetIsActive)
+			if ok and active == true then return true end
+		end
+		local liveAttr = workspace:GetAttribute("LiveEvent_IceMonster")
+		if liveAttr ~= nil and liveAttr ~= false then return true end
+		return false
+	end
+
+	local function isIceCubeActive()
+		local pg = LocalPlayer:FindFirstChildOfClass("PlayerGui")
+		local cubeGui = pg and pg:FindFirstChild("DeepFreezeCube")
+		return cubeGui ~= nil and cubeGui:IsA("ScreenGui") and cubeGui.Enabled == true
+	end
+
+	local function isDeepFreezePriorityActive(dataCtrl)
+		if not configState.AutoDeepFreeze then return false end
+		if isIceMonsterBossActive() then return true end
+		if isIceCubeActive() then return true end
+		if not isDeepFreezeEligible() then return false end
+		local st = getDeepFreezeState()
+		if st.Active == true then return true end
+		if st.Open == true then
+			local dfData = getDeepFreezeData(dataCtrl)
+			local _, held = getDeepFreezeCounts(dfData)
+			if held > 0 then return true end
+		end
+		return false
+	end
+
+	local function formatShortCountdown(seconds)
+		local s = math.max(0, math.floor(seconds or 0))
+		local mins = math.floor(s / 60)
+		local secs = s % 60
+		return string.format("%02d:%02d", mins, secs)
+	end
+
+	local function updateDeepFreezeStatusLabel()
+		local dfData = getDeepFreezeData()
+		local placed, held, total = getDeepFreezeCounts(dfData)
+		local collected = placed + held
+		local now = workspace:GetServerTimeNow()
+		local st = getDeepFreezeState()
+
+		local statusPart = T("DFStatusClosed")
+		if isIceMonsterBossActive() then
+			statusPart = T("DFStatusBoss")
+		elseif isDeepFreezeEligible() and st.Open == true then
+			if st.Active == true and type(st.RunEnd) == "number" then
+				statusPart = T("DFStatusActive") .. " (" .. formatShortCountdown(st.RunEnd - now) .. ")"
+			elseif type(st.NextStart) == "number" then
+				statusPart = T("DFStatusNext") .. " " .. formatShortCountdown(st.NextStart - now)
+			else
+				statusPart = T("DFStatusActive")
+			end
+		end
+
+		dfStatusLabel:Set(statusPart .. " | " .. T("DFPieces") .. ": " .. tostring(collected) .. "/" .. tostring(total))
+	end
+
+	onLanguageUpdated = updateDeepFreezeStatusLabel
+	pcall(updateDeepFreezeStatusLabel)
 
 	task.spawn(function()
 		while task.wait(1) do
 			if not configState.Running then break end
-			pcall(updateFeastCountdownLabel)
+			pcall(updateDeepFreezeStatusLabel)
 		end
 	end)
 
-	local function tryAutoCookThanksgiving()
-		if not configState.AutoCook or cookState.inFlight then return end
-		if not configState.CookOrders or #configState.CookOrders == 0 then return end
-		if os.clock() - cookState.lastCall < cookState.cooldown then return end
-		if not isThanksgivingOpen() then return end
+	local function getDeepFreezeStandPosition()
+		local stand = workspace:FindFirstChild("DeepFreezeStand")
+		if not stand then return nil end
+		local anchor = stand:FindFirstChild("OpenPromptAnchor", true)
+		if anchor and anchor:IsA("BasePart") then
+			return anchor.Position + Vector3.new(0, 3, 0)
+		end
+		local ok, piv = pcall(function() return stand:GetPivot() end)
+		if ok and typeof(piv) == "CFrame" then
+			return piv.Position + Vector3.new(0, 3, 4)
+		end
+		return nil
+	end
 
-		local dataCtrl = DataController or safeRequire(findController("DataController"))
-		if not dataCtrl then return end
-		local tgData = getThanksgivingData(dataCtrl)
+	local function tryAutoPlaceDeepFreezePieces(dataCtrl)
+		if not configState.AutoDeepFreeze then return false end
+		if not isDeepFreezeEligible() then return false end
+		local st = getDeepFreezeState()
+		if st.Open ~= true then return false end
+		if os.clock() - dfState.lastPlaceCall < 0.85 then return false end
 
-		local selectedOrder = nil
-		for _, orderKey in ipairs({ "Mega", "Big", "Regular" }) do
-			if table.find(configState.CookOrders, orderKey) and canCookOrder(tgData, orderKey) then
-				selectedOrder = orderKey
+		local dfData = getDeepFreezeData(dataCtrl)
+		local _, held = getDeepFreezeCounts(dfData)
+		if held <= 0 then return false end
+
+		local zonesList = (DeepFreezeConfig and DeepFreezeConfig.Zones) or {}
+		local targetZone = nil
+		for _, zoneKey in ipairs(zonesList) do
+			local pState = DeepFreezeShared and DeepFreezeShared.PieceState(dfData, zoneKey) or (type(dfData.Pieces) == "table" and dfData.Pieces[zoneKey])
+			if pState == "Held" then
+				targetZone = zoneKey
 				break
 			end
 		end
 
-		if not selectedOrder then return end
+		if not targetZone then return false end
 
-		cookState.inFlight = true
-		cookState.lastCall = os.clock()
+		dfState.lastPlaceCall = os.clock()
+		local didWork = false
+		pcall(function()
+			if dfData.Talked ~= true and (os.clock() - dfState.lastTalkCall >= 5) then
+				dfState.lastTalkCall = os.clock()
+				RemotesModule.Invoke("DeepFreeze_Action", "Talked")
+				task.wait(0.25)
+			end
 
-		task.spawn(function()
-			local ok, res = pcall(function()
-				if tgData.Talked ~= true and (os.clock() - cookState.lastTalkCall >= 5) then
-					cookState.lastTalkCall = os.clock()
-					RemotesModule.Invoke("Thanksgiving_Action", "Talked")
-					task.wait(0.25)
-				end
-				return RemotesModule.Invoke("Thanksgiving_Action", "Cook", selectedOrder)
-			end)
-
-			if ok and type(res) == "table" and res.Ok == true then
-				cookState.cooldown = 1.15
-			else
-				local reason = (ok and type(res) == "table" and tostring(res.Reason or "")) or "Error"
-				if reason == "TooFar" then
-					cookState.cooldown = 1.5
-					if not busy.action and not configState.AutoThrow and not configState.AutoTrain then
-						local chefPos = getThanksgivingChefPosition()
-						local char = LocalPlayer.Character
-						if char and chefPos then
-							safeTeleport(char, chefPos)
-						end
-					end
-				elseif reason == "TooFast" or reason == "Error" or reason == "BadResponse" then
-					cookState.cooldown = 2.5
-				elseif reason == "Closed" or reason == "NotEnough" then
-					cookState.cooldown = 2.0
-				else
-					cookState.cooldown = 2.0
+			local res = RemotesModule.Invoke("DeepFreeze_Action", "Place", targetZone)
+			if type(res) == "table" and res.Reason == "TooFar" then
+				local standPos = getDeepFreezeStandPosition()
+				local char = LocalPlayer.Character
+				if char and standPos then
+					safeTeleport(char, standPos)
+					task.wait(0.2)
+					res = RemotesModule.Invoke("DeepFreeze_Action", "Place", targetZone)
 				end
 			end
 
-			cookState.inFlight = false
+			if type(res) == "table" and res.Ok == true then
+				didWork = true
+				if res.Final == true then
+					task.delay(0.35, function()
+						pcall(function() RemotesModule.Invoke("DeepFreeze_Action", "MonsterSeen") end)
+					end)
+				end
+			end
 		end)
+		return didWork
 	end
 
-	LocalPlayer:WaitForChild("PlayerGui").DescendantAdded:Connect(function(descendant)
-		if configState.AutoTrain and descendant.Name == "TapBonus" and descendant:IsA("GuiButton") then
-			task.wait(0.08)
-			if firesignal then pcall(firesignal, descendant.Activated) end
-			for _, conn in ipairs(getconnections and getconnections(descendant.Activated) or {}) do pcall(conn.Fire, conn) end
-		end
-	end)
+	local function tryAutoBreakIceCube()
+		if not configState.AutoDeepFreeze then return false end
+		if not isIceCubeActive() then return false end
+		if os.clock() - dfState.lastCubeTap < 0.22 then return true end
+		dfState.lastCubeTap = os.clock()
 
-	RemotesModule.Event("Training_Bonus").OnClientEvent:Connect(function(bonusId)
-		if configState.AutoTrain then
-			task.wait(0.08)
-			pcall(function() RemotesModule.Invoke("Training_TapBonus", bonusId) end)
-		end
-	end)
+		pcall(function()
+			local cam = workspace.CurrentCamera
+			local vp = cam and cam.ViewportSize or Vector2.new(800, 600)
+			local cx, cy = math.floor(vp.X * 0.5), math.floor(vp.Y * 0.5)
+			local vim = game:GetService("VirtualInputManager")
+			if vim then
+				vim:SendMouseButtonEvent(cx, cy, 0, true, game, 1)
+				task.wait(0.03)
+				vim:SendMouseButtonEvent(cx, cy, 0, false, game, 1)
+			else
+				VirtualUser:CaptureController()
+				VirtualUser:ClickButton1(Vector2.new(cx, cy))
+			end
+		end)
+		return true
+	end
 
+	local function stepAutoIceMonsterBoss(dt)
+		if not configState.AutoDeepFreeze then
+			releaseBossControls()
+			return false
+		end
+		if not isIceMonsterBossActive() then
+			releaseBossControls()
+			return false
+		end
+
+		local mg = nil
+		if IceMonsterEventController and type(IceMonsterEventController.GetMinigame) == "function" then
+			pcall(function() mg = IceMonsterEventController.GetMinigame() end)
+		end
+
+		if type(mg) == "table" and type(mg.Plane) == "table" then
+			pcall(function()
+				local plane = mg.Plane
+				local curX = tonumber(plane.X) or 0
+				local halfWidth = 26
+
+				local minSafeX = -halfWidth
+				local maxSafeX = halfWidth
+				local blockedRanges = {}
+
+				if type(mg.Attacks) == "table" then
+					local breathing = mg.Attacks.Breathing
+					if type(breathing) == "table" and type(breathing.Until) == "number" and os.clock() < breathing.Until then
+						if breathing.Side == 1 then
+							maxSafeX = -8
+						elseif breathing.Side == -1 then
+							minSafeX = 8
+						end
+					end
+
+					if type(mg.Attacks.Rollers) == "table" then
+						for _, roller in ipairs(mg.Attacks.Rollers) do
+							if type(roller) == "table" and not roller.IsDone then
+								local rZ = tonumber(roller.Z) or -999
+								if rZ > -220 and rZ < 20 then
+									local rX = tonumber(roller.X) or 0
+									local rHalf = (tonumber(roller.Width) or 12) * 0.5 + 10.5
+									table.insert(blockedRanges, { rX - rHalf, rX + rHalf, rZ })
+								end
+							end
+						end
+					end
+				end
+
+				local targetX = 0
+				if type(mg.Targets) == "table" and type(mg.Targets.GetPoint) == "function" then
+					local okPt, pt = pcall(mg.Targets.GetPoint, mg.Targets)
+					if okPt and typeof(pt) == "Vector3" then
+						targetX = pt.X
+					end
+				end
+
+				local coinBonusX = nil
+				if type(mg.Coins) == "table" and type(mg.Coins.Coins) == "table" then
+					local nearestZ = -999
+					for _, coin in ipairs(mg.Coins.Coins) do
+						if type(coin) == "table" and type(coin.Z) == "number" and coin.Z < 5 and coin.Z > nearestZ then
+							nearestZ = coin.Z
+							coinBonusX = tonumber(coin.X)
+						end
+					end
+				end
+
+				local bestX = math.clamp(curX, minSafeX, maxSafeX)
+				local bestScore = -1e9
+
+				for candX = minSafeX, maxSafeX, 2 do
+					local isBlocked = false
+					local minClearance = 999
+					for _, rng in ipairs(blockedRanges) do
+						if candX >= rng[1] and candX <= rng[2] then
+							isBlocked = true
+							break
+						end
+						local clear = math.min(math.abs(candX - rng[1]), math.abs(candX - rng[2]))
+						if clear < minClearance then
+							minClearance = clear
+						end
+					end
+
+					if not isBlocked then
+						local score = 100
+						score = score - math.abs(candX - targetX) * 1.6
+						if coinBonusX then
+							score = score - math.abs(candX - coinBonusX) * 0.5
+						end
+						score = score - math.abs(candX - curX) * 0.15
+						score = score + math.min(minClearance, 20) * 0.8
+						if score > bestScore then
+							bestScore = score
+							bestX = candX
+						end
+					end
+				end
+
+				local diff = bestX - curX
+				local vim = nil
+				pcall(function() vim = game:GetService("VirtualInputManager") end)
+				if vim then
+					if diff < -1.5 then
+						if not dfState.heldLeft then
+							vim:SendKeyEvent(true, Enum.KeyCode.A, false, game)
+							dfState.heldLeft = true
+						end
+						if dfState.heldRight then
+							vim:SendKeyEvent(false, Enum.KeyCode.D, false, game)
+							dfState.heldRight = false
+						end
+					elseif diff > 1.5 then
+						if not dfState.heldRight then
+							vim:SendKeyEvent(true, Enum.KeyCode.D, false, game)
+							dfState.heldRight = true
+						end
+						if dfState.heldLeft then
+							vim:SendKeyEvent(false, Enum.KeyCode.A, false, game)
+							dfState.heldLeft = false
+						end
+					else
+						releaseBossControls()
+					end
+				end
+
+				if math.abs(diff) > 0.2 then
+					local speed = tonumber(plane.Speed) or 38
+					local stepMove = math.sign(diff) * math.min(math.abs(diff), speed * math.max(dt, 0.016))
+					plane.X = math.clamp(curX + stepMove, -halfWidth, halfWidth)
+				end
+			end)
+		else
+			releaseBossControls()
+		end
+
+		return true
+	end
+
+	local function resolveDeepFreezeThrowTarget(dataCtrl)
+		if not (AreasConfig and AreaUtil and LevelConfig and GameConfig and GameConfig.Throw) then
+			return nil
+		end
+
+		local st = getDeepFreezeState()
+		if st.Active ~= true then return nil end
+
+		local frozenZones = {}
+		if DeepFreezeWorld and type(DeepFreezeWorld.FrozenZones) == "function" then
+			local okW, wz = pcall(DeepFreezeWorld.FrozenZones)
+			if okW and type(wz) == "table" and #wz > 0 then
+				frozenZones = wz
+			end
+		end
+		if #frozenZones == 0 and DeepFreezeShared and type(DeepFreezeShared.FrozenZones) == "function" then
+			local okS, sz = pcall(DeepFreezeShared.FrozenZones, st)
+			if okS and type(sz) == "table" then
+				frozenZones = sz
+			end
+		end
+		if #frozenZones == 0 then return nil end
+
+		local level = 1
+		pcall(function() level = dataCtrl:Get("Level") or 1 end)
+		local maxPower = LevelConfig.ThrowPowerForLevel(level)
+		local minPower = math.min(LevelConfig.MinThrowPower, maxPower)
+		local meterBonus = GameConfig.Throw.MeterBonusStuds or 20
+		local maxDist = maxPower + meterBonus
+
+		local areaCount = 0
+		pcall(function() areaCount = AreaUtil.Count() end)
+		if areaCount <= 0 then return nil end
+
+		local maxReachable = 1
+		pcall(function() maxReachable = AreaUtil.MaxReachableArea(maxDist) end)
+		maxReachable = math.clamp(maxReachable, 1, areaCount)
+
+		local okLaunch, launchPos = pcall(AreaUtil.GetLaunchPosition)
+		if not okLaunch or typeof(launchPos) ~= "Vector3" then return nil end
+
+		local dfData = getDeepFreezeData(dataCtrl)
+		local rawIndex = nil
+		pcall(function() rawIndex = dataCtrl:Get("Index") end)
+		rawIndex = type(rawIndex) == "table" and rawIndex or {}
+
+		local candidates = {}
+		for _, zoneKey in ipairs(frozenZones) do
+			local areaIdx = AreasConfig.IndexByKey and AreasConfig.IndexByKey[zoneKey]
+			if areaIdx and areaIdx <= maxReachable then
+				local okGeom, areaGeom = pcall(AreaUtil.Get, areaIdx)
+				if okGeom and type(areaGeom) == "table" then
+					local centerZ = (areaGeom.ZStart + areaGeom.ZEnd) * 0.5
+					local desiredTotalDist = launchPos.Z - centerZ
+					local clampedPower = math.clamp(math.floor(desiredTotalDist - meterBonus + 0.5), minPower, maxPower)
+					local landedArea = areaIdx
+					pcall(function() landedArea = AreaUtil.GetAreaIndexForZ(launchPos.Z - (clampedPower + meterBonus)) end)
+
+					if landedArea == areaIdx then
+						local pState = DeepFreezeShared and DeepFreezeShared.PieceState(dfData, zoneKey) or (type(dfData.Pieces) == "table" and dfData.Pieces[zoneKey])
+						local needsPiece = (pState == nil)
+						local missingAnimals = 0
+						if DeepFreezeConfig and type(DeepFreezeConfig.ZoneAnimals) == "function" then
+							local okZA, zAnimals = pcall(DeepFreezeConfig.ZoneAnimals, zoneKey)
+							if okZA and type(zAnimals) == "table" then
+								for _, aInfo in ipairs(zAnimals) do
+									if aInfo.ModelName and rawIndex[aInfo.ModelName] ~= true then
+										missingAnimals = missingAnimals + 1
+									end
+								end
+							end
+						end
+
+						local tierChance = 0.1
+						if DeepFreezeConfig and type(DeepFreezeConfig.PieceTier) == "function" then
+							local okT, tierInfo = pcall(DeepFreezeConfig.PieceTier, zoneKey)
+							if okT and type(tierInfo) == "table" then
+								tierChance = tonumber(tierInfo.Chance) or 0.1
+							end
+						end
+
+						table.insert(candidates, {
+							ZoneKey = zoneKey,
+							AreaIndex = areaIdx,
+							TargetPower = clampedPower,
+							MaxPower = maxPower,
+							NeedsPiece = needsPiece,
+							MissingAnimals = missingAnimals,
+							TierChance = tierChance
+						})
+					end
+				end
+			end
+		end
+
+		if #candidates == 0 then return nil end
+
+		table.sort(candidates, function(a, b)
+			if a.NeedsPiece ~= b.NeedsPiece then
+				return a.NeedsPiece == true
+			end
+			if a.NeedsPiece and b.NeedsPiece and math.abs(a.TierChance - b.TierChance) > 0.001 then
+				return a.TierChance > b.TierChance
+			end
+			if a.MissingAnimals ~= b.MissingAnimals then
+				return a.MissingAnimals > b.MissingAnimals
+			end
+			return a.AreaIndex > b.AreaIndex
+		end)
+
+		return candidates[1]
+	end
+
+	local function prepareDeepFreezeThrow(dataCtrl, dfTarget)
+		if not equipSelectedFoodForThrow() then
+			local ownedFoods = getOwnedFoodsList(dataCtrl)
+			local bestFood = ownedFoods[#ownedFoods]
+			if bestFood then
+				local curFood = 1
+				pcall(function() curFood = dataCtrl:Get("EquippedFood") or 1 end)
+				if curFood ~= bestFood.Index then
+					local eqRes = RemotesModule.Invoke("Shop_Equip", bestFood.Index)
+					if eqRes and eqRes.Ok then
+						task.wait(0.1)
+					end
+				end
+			end
+		end
+
+		local level = 1
+		pcall(function() level = dataCtrl:Get("Level") or 1 end)
+		local curEffective = LevelConfig.EffectiveThrowPower(level, dataCtrl:Get("ThrowPower"))
+		if math.abs(curEffective - dfTarget.TargetPower) >= 1 then
+			local powerArg = (dfTarget.TargetPower >= dfTarget.MaxPower) and 0 or dfTarget.TargetPower
+			local pwRes = RemotesModule.Invoke("Player_SetThrowPower", powerArg)
+			if pwRes and pwRes.Ok then
+				dfState.modifiedPower = (powerArg ~= 0)
+				task.wait(0.1)
+			end
+		end
+	end
+
+	-- [[ PRIORITY & COMBAT CHECKS ]] --
 	local function checkAndExecutePriority()
 		local dataCtrl = DataController or safeRequire(findController("DataController"))
 		if not dataCtrl then return false end
@@ -1473,7 +2046,7 @@ local function loadMainScript()
 			local count = 0
 			pcall(function() count = FoodsConfig.CountAll() end)
 			if count == 0 then pcall(function() count = FoodsConfig.Count() end) end
-			if count == 0 then count = 50 end
+			if count == 0 then count = 54 end
 			
 			local BalanceCurve = safeRequire(ReplicatedStorage:FindFirstChild("Shared") and ReplicatedStorage.Shared:FindFirstChild("BalanceCurve"))
 			
@@ -1570,30 +2143,207 @@ local function loadMainScript()
 		return executedSomething
 	end
 
+	-- [[ AUTO TRAINING x2 TAP BONUS (FIXED FOR MOBILE/DELTA & UIKIT BUTTONS) ]] --
+	local tappedBonusCache = setmetatable({}, { __mode = "k" })
+	local lastBonusRemoteInvoke = 0
+
+	local function fireGuiButtonSignals(btn)
+		if not btn or not btn.Parent then return end
+		if tappedBonusCache[btn] then return end
+		tappedBonusCache[btn] = true
+		task.delay(1.5, function()
+			tappedBonusCache[btn] = nil
+		end)
+
+		pcall(function()
+			local signals = { "Activated", "MouseButton1Click", "MouseButton1Down", "MouseButton1Up" }
+			for _, sigName in ipairs(signals) do
+				local sig = btn[sigName]
+				if sig then
+					if firesignal then pcall(firesignal, sig) end
+					if getconnections then
+						for _, conn in ipairs(getconnections(sig)) do
+							pcall(conn.Fire, conn)
+						end
+					end
+				end
+			end
+		end)
+
+		pcall(function()
+			if btn.Visible and btn.AbsoluteSize.X > 0 and btn.AbsoluteSize.Y > 0 then
+				local sg = btn:FindFirstAncestorWhichIsA("ScreenGui")
+				local insetY = (sg and not sg.IgnoreGuiInset) and gs:GetGuiInset().Y or 0
+				local cx = math.floor(btn.AbsolutePosition.X + btn.AbsoluteSize.X * 0.5)
+				local cy = math.floor(btn.AbsolutePosition.Y + btn.AbsoluteSize.Y * 0.5 + insetY)
+				local vim = game:GetService("VirtualInputManager")
+				if vim then
+					vim:SendMouseButtonEvent(cx, cy, 0, true, game, 1)
+					task.wait(0.03)
+					vim:SendMouseButtonEvent(cx, cy, 0, false, game, 1)
+				end
+			end
+		end)
+	end
+
+	local function tryClickTapBonusInObject(obj)
+		if not configState.AutoTrain or not obj or not obj.Parent then return end
+		if W and W.Gui and obj:IsDescendantOf(W.Gui) then return end
+
+		if obj:IsA("GuiButton") then
+			local p1 = obj.Parent
+			local p2 = p1 and p1.Parent
+			if obj.Name == "TapBonus" or (p1 and p1.Name == "TapBonus") or (p2 and p2.Name == "TapBonus") then
+				fireGuiButtonSignals(obj)
+			end
+		elseif obj.Name == "TapBonus" then
+			for _, child in ipairs(obj:GetDescendants()) do
+				if child:IsA("GuiButton") then
+					fireGuiButtonSignals(child)
+				end
+			end
+		end
+	end
+
+	local playerGui = LocalPlayer:WaitForChild("PlayerGui")
+	playerGui.DescendantAdded:Connect(function(descendant)
+		if not configState.AutoTrain then return end
+		task.defer(function()
+			task.wait(0.06)
+			tryClickTapBonusInObject(descendant)
+		end)
+	end)
+
+	task.spawn(function()
+		while task.wait(0.25) do
+			if not configState.Running then break end
+			if configState.AutoTrain then
+				pcall(function()
+					for _, inst in ipairs(playerGui:GetDescendants()) do
+						if inst.Name == "TapBonus" and inst:IsA("GuiObject") and inst.Visible then
+							tryClickTapBonusInObject(inst)
+						end
+					end
+				end)
+			end
+		end
+	end)
+
+	RemotesModule.Event("Training_Bonus").OnClientEvent:Connect(function(bonusPayload)
+		if not configState.AutoTrain then return end
+		if os.clock() - lastBonusRemoteInvoke < 1.2 then return end
+		lastBonusRemoteInvoke = os.clock()
+		task.delay(0.1, function()
+			if not configState.AutoTrain then return end
+			local idToSend = bonusPayload
+			if type(bonusPayload) == "table" then
+				idToSend = bonusPayload.Id or bonusPayload.id or bonusPayload.BonusId or bonusPayload.Token or bonusPayload
+			end
+			pcall(function()
+				if idToSend ~= nil then
+					RemotesModule.Invoke("Training_TapBonus", idToSend)
+				else
+					RemotesModule.Invoke("Training_TapBonus")
+				end
+			end)
+		end)
+	end)
+
+	-- Fast step connection for Boss dodging & Ice Cube breaking without Remote spam
+	local lastBossStep = os.clock()
+	game:GetService("RunService").Heartbeat:Connect(function()
+		local now = os.clock()
+		local dt = now - lastBossStep
+		lastBossStep = now
+		if not configState.Running then return end
+		if configState.AutoDeepFreeze then
+			stepAutoIceMonsterBoss(dt)
+			tryAutoBreakIceCube()
+		end
+	end)
+
+	-- [[ SINGLE UNIFIED EXECUTION LOOP (DEEP FREEZE PRIORITY -> NORMAL AUTO THROW -> AUTO TRAIN) ]] --
 	task.spawn(function()
 		while task.wait(0.3) do
 			if not configState.Running then break end
 			local clientState = ClientStateModule or safeRequire(findController("ClientState"))
+			local dataCtrl = DataController or safeRequire(findController("DataController"))
 			local character = LocalPlayer.Character
+			local dfPriority = isDeepFreezePriorityActive(dataCtrl)
 
-			if not configState.AutoThrow and not configState.AutoTrain then
+			if not configState.AutoThrow and not dfPriority and not configState.AutoTrain then
 				if not busy.action then resetMovementLock() end
 			end
 
-			if configState.AutoCook then
-				pcall(tryAutoCookThanksgiving)
+			if not dfPriority and dfState.modifiedPower then
+				dfState.modifiedPower = false
+				pcall(function() RemotesModule.Invoke("Player_SetThrowPower", 0) end)
+				task.wait(0.08)
 			end
 
-			if not busy.action then
+			-- 1. Place held Ice Monster pieces whenever available
+			if configState.AutoDeepFreeze and not busy.action and dataCtrl then
+				if tryAutoPlaceDeepFreezePieces(dataCtrl) then
+					task.wait(0.25)
+				end
+			end
+
+			-- 2. Priority upgrades / auto sell / auto buy (paused during active Ice Monster boss fight)
+			if not busy.action and not isIceMonsterBossActive() then
 				local didPriority = checkAndExecutePriority()
 				if didPriority then task.wait(0.2) end
 			end
 
-			if not busy.action and clientState and not clientState.OfflineOpen then
-				if configState.AutoThrow then
+			-- 3. Single Throw / Train Controller (Deep Freeze has strict priority over normal Auto Throw)
+			if not busy.action and clientState and not clientState.OfflineOpen and not isIceMonsterBossActive() and not isIceCubeActive() then
+				if dfPriority then
+					if clientState.Busy == "Training" then
+						if TrainingController and type(TrainingController.Stop) == "function" then
+							pcall(TrainingController.Stop, true)
+						else
+							pcall(function() RemotesModule.Invoke("Training_Stop") end)
+						end
+						task.wait(0.25)
+					end
+
+					local dfTarget = dataCtrl and resolveDeepFreezeThrowTarget(dataCtrl) or nil
+					if dfTarget and clientState.Busy == nil then
+						busy.action = true
+						clientState.Busy = "Throw"
+						pcall(prepareDeepFreezeThrow, dataCtrl, dfTarget)
+
+						local launchPos = getBestLaunchPosition()
+						local hrp = character and character:FindFirstChild("HumanoidRootPart")
+						if character and launchPos then
+							safeTeleport(character, launchPos)
+							if hrp then hrp.Anchored = true end
+						end
+
+						local startRes = RemotesModule.Invoke("Throw_Start")
+						if startRes and startRes.Ok then
+							local fakeMeterResult = { Power = 1, Perfect = true, SuperThrow = false, Saved = startRes.Saved }
+							local resolveRes = RemotesModule.Invoke("Throw_Resolve", fakeMeterResult)
+							if resolveRes and resolveRes.Ok then
+								task.wait(0.5)
+								RemotesModule.Invoke("Throw_Complete")
+							else
+								RemotesModule.Invoke("Throw_Cancel")
+							end
+						end
+
+						if not configState.AutoDeepFreeze and not configState.AutoThrow and hrp then
+							hrp.Anchored = false
+						end
+						clientState.Busy = nil
+						busy.action = false
+						task.wait(1.25)
+					end
+
+				elseif configState.AutoThrow then
 					busy.action = true
 					clientState.Busy = "Throw"
-					equipSelectedFoodForThrow()
+					pcall(prepareThrowTarget, dataCtrl)
+
 					local launchPos = getBestLaunchPosition()
 					local hrp = character and character:FindFirstChild("HumanoidRootPart")
 					if character and launchPos then safeTeleport(character, launchPos) if hrp then hrp.Anchored = true end end
@@ -1601,7 +2351,6 @@ local function loadMainScript()
 					local startRes = RemotesModule.Invoke("Throw_Start")
 					if startRes and startRes.Ok then
 						local usedSuper = false
-						local dataCtrl = DataController or safeRequire(findController("DataController"))
 						local savedCount = tonumber(startRes.Saved) or (dataCtrl and tonumber(dataCtrl:Get("SuperThrows"))) or 0
 						if savedCount > 0 then
 							local supRes = RemotesModule.Invoke("Throw_UseSuper")
@@ -1631,7 +2380,6 @@ local function loadMainScript()
 						if TrainingController and type(TrainingController.Start) == "function" then pcall(TrainingController.Start) else pcall(function() RemotesModule.Invoke("Training_Start") end) end
 						busy.action = false
 					else
-						local dataCtrl = DataController or safeRequire(findController("DataController"))
 						local money = dataCtrl and dataCtrl:Get("Money") or 0
 						local currentStand = 0
 						pcall(function() currentStand = dataCtrl:Get("Stand") or 0 end)
@@ -1654,7 +2402,7 @@ local function loadMainScript()
 	task.spawn(function()
 		while task.wait(3) do
 			if not configState.Running then break end
-			if configState.AutoEquip and not busy.action then pcall(function() EquipBestRemote:InvokeServer() end) end
+			if configState.AutoEquip and not busy.action and not isIceMonsterBossActive() then pcall(function() EquipBestRemote:InvokeServer() end) end
 		end
 	end)
 
