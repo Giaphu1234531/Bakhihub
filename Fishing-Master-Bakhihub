@@ -1,18 +1,4 @@
--- BAKHI HUB FISHING MASTER | CUSTOM GET KEY GUI INTEGRATION
--- UI source: supplied get file. Validator: existing BAKHI Worker API.
 local function RunBakhiKeyGate()
---[[
-    BAKHI HUB - GET KEY UI ONLY (ENHANCED EDITION)
-    Visual interface, animations, and interaction effects only.
-    Does NOT include key validation, API requests, HWID, or key saving.
-
-    Integration:
-      1) Set GET_KEY_LINK and DISCORD_LINK below.
-      2) Connect onSubmitKey(key) to your existing key-validation function.
-         - Return (true, optionalMessage) on valid key
-         - Return (false, optionalMessage) on invalid/expired key
-      3) Run this file after your existing key-validation function is available.
-]]
 
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
@@ -30,7 +16,6 @@ end
 
 local HttpService = game:GetService("HttpService")
 
--- Change these links to the links used by your own Hub.
 local GET_KEY_LINK = "https://getkeybakhihub.giaphu23062008.workers.dev/fishing-master"
 local DISCORD_LINK = "https://discord.gg/2jusQEux88"
 local KEY_SAVE_FILE = "BakhiHub_FishingMaster_Key.txt"
@@ -90,8 +75,6 @@ local function clearSavedKey()
     end
 end
 
--- Connect this callback to your existing key system.
--- Example: onSubmitKey = function(key) return ExistingVerifyFunction(key) end
 local onSubmitKey = function(key)
     local cleanKey = tostring(key or ""):match("^%s*(.-)%s*$"):upper()
     if cleanKey == "" then
@@ -145,10 +128,6 @@ local onSubmitKey = function(key)
     return false, tostring(data.reason or data.message or "Key sai hoặc đã hết hạn.")
 end
 
--- ============================================================================
--- UTILITIES & CLEANUP
--- ============================================================================
-
 local function copyText(value)
     local clipboard = setclipboard or toclipboard or (syn and syn.write_clipboard)
     if type(clipboard) == "function" then
@@ -164,7 +143,6 @@ local function tween(instance, info, props)
     return t
 end
 
--- Remove any previous instance + leftover blur before recreating
 pcall(function()
     local parent = (type(gethui) == "function" and gethui()) or CoreGui
     local prev = parent:FindFirstChild("BaKhiKeySystem")
@@ -194,10 +172,6 @@ local function trackConn(conn)
     table.insert(connections, conn)
     return conn
 end
-
--- ============================================================================
--- THEME & TYPOGRAPHY
--- ============================================================================
 
 local hx = Color3.fromHex
 local THEME = {
@@ -229,10 +203,6 @@ local FONT_BOLD = Font.new(bs, Enum.FontWeight.Bold)
 local FONT_TITLE = Font.fromEnum(Enum.Font.Michroma)
 local FONT_TECH = Font.new("rbxasset://fonts/families/Jura.json", Enum.FontWeight.Bold)
 
--- ============================================================================
--- ROOT GUI & OPTIONAL LIGHTING BLUR
--- ============================================================================
-
 local keyGui = Instance.new("ScreenGui")
 keyGui.Name = "BaKhiKeySystem"
 keyGui.ResetOnSpawn = false
@@ -256,7 +226,6 @@ pcall(function()
     blurEffect.Parent = Lighting
 end)
 
--- Subtle non-blocking dim backdrop
 local backdrop = Instance.new("Frame")
 backdrop.Name = "Backdrop"
 backdrop.Size = UDim2.fromScale(1, 1)
@@ -275,10 +244,6 @@ backdropGrad.Color = ColorSequence.new({
     ColorSequenceKeypoint.new(1, hx("040E1D")),
 })
 backdropGrad.Parent = backdrop
-
--- ============================================================================
--- CARD HOLDER (UNSCALED FOR 1:1 DRAG) + RESPONSIVE UISCALE
--- ============================================================================
 
 local CARD_W, CARD_H = 412, 324
 
@@ -312,7 +277,6 @@ end
 local baseScale = computeBaseScale()
 cardScale.Scale = baseScale * 0.86
 
--- Outer ambient neon halo behind card
 local outerGlow = Instance.new("Frame")
 outerGlow.Name = "OuterGlow"
 outerGlow.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -334,10 +298,6 @@ outerGlowStroke.Color = THEME.accent
 outerGlowStroke.Transparency = 0.82
 outerGlowStroke.Parent = outerGlow
 
--- ============================================================================
--- MAIN CARD
--- ============================================================================
-
 local mainBox = Instance.new("Frame")
 mainBox.Name = "KeyCard"
 mainBox.Size = UDim2.fromScale(1, 1)
@@ -352,7 +312,6 @@ local mainCorner = Instance.new("UICorner")
 mainCorner.CornerRadius = UDim.new(0, 20)
 mainCorner.Parent = mainBox
 
--- Native UIShadow when supported by the client
 pcall(function()
     local shadow = Instance.new("UIShadow")
     shadow.Color = Color3.new(0, 0, 0)
@@ -371,7 +330,6 @@ mainGrad.Color = ColorSequence.new({
 })
 mainGrad.Parent = mainBox
 
--- Animated rotating cyber-neon border stroke
 local cardStroke = Instance.new("UIStroke")
 cardStroke.Thickness = 1.6
 cardStroke.Color = THEME.white
@@ -389,10 +347,6 @@ cardStrokeGrad.Color = ColorSequence.new({
 })
 cardStrokeGrad.Parent = cardStroke
 
--- ============================================================================
--- AMBIENT BACKGROUND EFFECTS (AURORA ORBS, TOP SHEEN, FLOATING PARTICLES)
--- ============================================================================
-
 local fxLayer = Instance.new("Frame")
 fxLayer.Name = "FxLayer"
 fxLayer.Size = UDim2.fromScale(1, 1)
@@ -400,7 +354,6 @@ fxLayer.BackgroundTransparency = 1
 fxLayer.ZIndex = 7
 fxLayer.Parent = mainBox
 
--- Soft top-right cyan aurora glow
 local orbTop = Instance.new("Frame")
 orbTop.Name = "AuroraTop"
 orbTop.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -424,7 +377,6 @@ orbTopGrad.Transparency = NumberSequence.new({
 })
 orbTopGrad.Parent = orbTop
 
--- Soft bottom-left indigo aurora glow
 local orbBot = Instance.new("Frame")
 orbBot.Name = "AuroraBot"
 orbBot.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -448,7 +400,6 @@ orbBotGrad.Transparency = NumberSequence.new({
 })
 orbBotGrad.Parent = orbBot
 
--- Top glass edge luminous highlight bar
 local topSheen = Instance.new("Frame")
 topSheen.Name = "TopSheen"
 topSheen.AnchorPoint = Vector2.new(0.5, 0)
@@ -470,7 +421,6 @@ topSheenGrad.Transparency = NumberSequence.new({
 })
 topSheenGrad.Parent = topSheen
 
--- Floating ambient micro-particles inside card
 local ambientParticles = {}
 for i = 1, 12 do
     local pSize = (i % 3 == 0) and 3 or 2
@@ -499,10 +449,6 @@ for i = 1, 12 do
     table.insert(ambientParticles, p)
 end
 
--- ============================================================================
--- CONTENT LAYER
--- ============================================================================
-
 local contentLayer = Instance.new("Frame")
 contentLayer.Name = "Content"
 contentLayer.Size = UDim2.fromScale(1, 1)
@@ -510,7 +456,6 @@ contentLayer.BackgroundTransparency = 1
 contentLayer.ZIndex = 10
 contentLayer.Parent = mainBox
 
--- HEADER: Official BAKHI Reactor Logo
 local function makeNumberSequence(points)
     local keypoints = {}
     for i = 1, #points, 2 do
@@ -590,7 +535,6 @@ end
 local logoReactor, reactorOuter, reactorInner = createReactorLogo(contentLayer, 38)
 logoReactor.Position = UDim2.fromOffset(22, 19)
 
--- HEADER: Title + Tag Pill + Subtitle
 local titleLabel = Instance.new("TextLabel")
 titleLabel.Name = "Title"
 titleLabel.Text = "BAKHI HUB"
@@ -656,7 +600,6 @@ subTitle.TextXAlignment = Enum.TextXAlignment.Left
 subTitle.ZIndex = 11
 subTitle.Parent = contentLayer
 
--- HEADER: Close Button
 local closeBtn = Instance.new("TextButton")
 closeBtn.Name = "CloseButton"
 closeBtn.Position = UDim2.new(1, -52, 0, 22)
@@ -685,7 +628,6 @@ local closeScale = Instance.new("UIScale")
 closeScale.Scale = 1
 closeScale.Parent = closeBtn
 
--- DIVIDER LINE
 local divider = Instance.new("Frame")
 divider.Name = "Divider"
 divider.Position = UDim2.fromOffset(22, 70)
@@ -704,10 +646,6 @@ dividerGrad.Transparency = NumberSequence.new({
     NumberSequenceKeypoint.new(1, 1),
 })
 dividerGrad.Parent = divider
-
--- ============================================================================
--- STATUS PILL BANNER
--- ============================================================================
 
 local statusBanner = Instance.new("Frame")
 statusBanner.Name = "StatusBanner"
@@ -782,7 +720,6 @@ local function setStatus(text, color, tone)
         bannerBg = hx("262011")
     end
 
-    -- Smooth micro slide + fade for status text updates
     statusLabel.Position = UDim2.fromOffset(30, 5)
     statusLabel.TextTransparency = 0.6
     statusLabel.Text = text
@@ -800,10 +737,6 @@ local function setStatus(text, color, tone)
     })
     tween(statusBanner, TweenInfo.new(0.25), { BackgroundColor3 = bannerBg })
 end
-
--- ============================================================================
--- KEY INPUT FIELD WITH KEY BADGE, CLEAR BUTTON & ANIMATED FOCUS BEAM
--- ============================================================================
 
 local INPUT_REST_POS = UDim2.fromOffset(22, 126)
 
@@ -829,7 +762,6 @@ inputStroke.Transparency = 0.68
 inputStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 inputStroke.Parent = inputContainer
 
--- Left "KEY" micro-badge
 local keyTag = Instance.new("Frame")
 keyTag.AnchorPoint = Vector2.new(0, 0.5)
 keyTag.Position = UDim2.new(0, 10, 0.5, 0)
@@ -871,7 +803,6 @@ keyInput.TextTruncate = Enum.TextTruncate.AtEnd
 keyInput.ZIndex = 12
 keyInput.Parent = inputContainer
 
--- Clear input button (appears when input has text)
 local clearBtn = Instance.new("TextButton")
 clearBtn.Name = "ClearButton"
 clearBtn.AnchorPoint = Vector2.new(1, 0.5)
@@ -892,7 +823,6 @@ local clearCorner = Instance.new("UICorner")
 clearCorner.CornerRadius = UDim.new(1, 0)
 clearCorner.Parent = clearBtn
 
--- Bottom animated focus beam
 local focusBeam = Instance.new("Frame")
 focusBeam.Name = "FocusBeam"
 focusBeam.AnchorPoint = Vector2.new(0.5, 1)
@@ -988,10 +918,6 @@ local function playInputErrorShake()
     end)
 end
 
--- ============================================================================
--- BUTTON RIPPLE + TACTILE PRESS HELPER
--- ============================================================================
-
 local function attachButtonEffects(btn, scaleObj, rippleColor, onHoverIn, onHoverOut)
     btn.MouseEnter:Connect(function()
         if onHoverIn then
@@ -1021,7 +947,6 @@ local function attachButtonEffects(btn, scaleObj, rippleColor, onHoverIn, onHove
             Scale = 0.96,
         })
 
-        -- Click/tap ripple expanding from exact pointer location
         local absPos = btn.AbsolutePosition
         local absSize = btn.AbsoluteSize
         local relX = math.clamp((input.Position.X - absPos.X) / math.max(absSize.X, 1), 0, 1)
@@ -1064,10 +989,6 @@ local function attachButtonEffects(btn, scaleObj, rippleColor, onHoverIn, onHove
     end)
 end
 
--- ============================================================================
--- SUBMIT BUTTON (GRADIENT + PERIODIC SHIMMER + LOADING BAR)
--- ============================================================================
-
 local submitBtn = Instance.new("TextButton")
 submitBtn.Name = "SubmitButton"
 submitBtn.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -1106,7 +1027,6 @@ submitStroke.Color = THEME.white
 submitStroke.Transparency = 0.72
 submitStroke.Parent = submitBtn
 
--- Diagonal sweeping sheen across Submit button
 local shimmerBar = Instance.new("Frame")
 shimmerBar.Name = "Shimmer"
 shimmerBar.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -1127,7 +1047,6 @@ shimmerGrad.Transparency = NumberSequence.new({
 })
 shimmerGrad.Parent = shimmerBar
 
--- Indeterminate loading sweep bar at bottom of Submit button
 local loadingBar = Instance.new("Frame")
 loadingBar.Name = "LoadingBar"
 loadingBar.AnchorPoint = Vector2.new(0, 1)
@@ -1143,10 +1062,6 @@ loadingBar.Parent = submitBtn
 local loadingCorner = Instance.new("UICorner")
 loadingCorner.CornerRadius = UDim.new(1, 0)
 loadingCorner.Parent = loadingBar
-
--- ============================================================================
--- GET KEY BUTTON (GLASS STYLE)
--- ============================================================================
 
 local getKeyBtn = Instance.new("TextButton")
 getKeyBtn.Name = "GetKeyButton"
@@ -1177,10 +1092,6 @@ getKeyStroke.Color = THEME.accent
 getKeyStroke.Transparency = 0.55
 getKeyStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 getKeyStroke.Parent = getKeyBtn
-
--- ============================================================================
--- DISCORD BUTTON (BLURPLE GRADIENT)
--- ============================================================================
 
 local discordBtn = Instance.new("TextButton")
 discordBtn.Name = "DiscordButton"
@@ -1217,7 +1128,6 @@ discordStroke.Color = hx("9BA5FF")
 discordStroke.Transparency = 0.65
 discordStroke.Parent = discordBtn
 
--- Use a child TextLabel so discordGrad only tints the button background, not the white text
 local discordLabel = Instance.new("TextLabel")
 discordLabel.Name = "Label"
 discordLabel.Size = UDim2.fromScale(1, 1)
@@ -1228,10 +1138,6 @@ discordLabel.TextColor3 = THEME.white
 discordLabel.TextSize = 13
 discordLabel.ZIndex = 14
 discordLabel.Parent = discordBtn
-
--- ============================================================================
--- FOOTER CAPTION
--- ============================================================================
 
 local footerLeft = Instance.new("TextLabel")
 footerLeft.Position = UDim2.fromOffset(24, 296)
@@ -1256,10 +1162,6 @@ footerRight.TextSize = 10
 footerRight.TextXAlignment = Enum.TextXAlignment.Right
 footerRight.ZIndex = 11
 footerRight.Parent = contentLayer
-
--- ============================================================================
--- ATTACH BUTTON HOVER / PRESS / RIPPLE INTERACTIONS
--- ============================================================================
 
 local unlockedState = false
 
@@ -1314,10 +1216,6 @@ closeBtn.MouseLeave:Connect(function()
     tween(closeScale, TweenInfo.new(0.16), { Scale = 1 })
 end)
 
--- ============================================================================
--- SUCCESS SPARKLE BURST EFFECT
--- ============================================================================
-
 local function playSuccessBurst()
     local originX = submitBtn.Position.X.Offset
     local originY = submitBtn.Position.Y.Offset
@@ -1357,10 +1255,6 @@ local function playSuccessBurst()
         end)
     end
 end
-
--- ============================================================================
--- SMOOTH CLOSE ANIMATION & CLEANUP
--- ============================================================================
 
 local function cleanupAll()
     alive = false
@@ -1413,10 +1307,6 @@ end
 
 closeBtn.Activated:Connect(closeGui)
 
--- ============================================================================
--- SMOOTH INERTIAL DRAG (PC & MOBILE, VIEWPORT CLAMPED)
--- ============================================================================
-
 local draggingCard = false
 local dragStartPos
 local cardStartOffsetX = 0
@@ -1424,7 +1314,7 @@ local cardStartOffsetY = 0
 local targetOffsetX = 0
 local targetOffsetY = 0
 local currentOffsetX = 0
-local currentOffsetY = 22 -- matches entrance start offset
+local currentOffsetY = 22
 
 local function clampCardOffsets(ox, oy)
     local cam = workspace.CurrentCamera
@@ -1494,10 +1384,6 @@ trackConn(UserInputService.InputEnded:Connect(function(input)
     end
 end))
 
--- ============================================================================
--- BUTTON ACTIONS: GET KEY, DISCORD, SUBMIT
--- ============================================================================
-
 local getKeyResetToken = 0
 getKeyBtn.Activated:Connect(function()
     getKeyResetToken = getKeyResetToken + 1
@@ -1554,7 +1440,6 @@ local function handleSubmit()
     submitting = true
     setStatus("Verifying key...", THEME.accentBright)
 
-    -- Animate checking dots + bottom sweeping progress bar
     loadingBar.Visible = true
     local loadingActive = true
 
@@ -1655,10 +1540,6 @@ keyInput.FocusLost:Connect(function(enterPressed)
     end
 end)
 
--- ============================================================================
--- CONTINUOUS ANIMATION LOOP (BORDER ORBIT, GLOW PULSE, PARTICLES, SMOOTH DRAG)
--- ============================================================================
-
 local elapsed = 0
 local entranceFinished = false
 
@@ -1669,12 +1550,10 @@ trackConn(RunService.RenderStepped:Connect(function(dt)
     local safeDt = math.min(dt, 0.05)
     elapsed = elapsed + safeDt
 
-    -- Rotate neon card border gradient & official BAKHI Reactor logo rings
     cardStrokeGrad.Rotation = (elapsed * 42) % 360
     reactorOuter.Rotation = (reactorOuter.Rotation + 164 * safeDt) % 360
     reactorInner.Rotation = (reactorInner.Rotation - 90 * safeDt) % 360
 
-    -- Gentle ambient breathing on glow, orbs & status dot halo
     local breath = (math.sin(elapsed * 2.1) + 1) * 0.5
     outerGlow.BackgroundTransparency = 0.88 + breath * 0.06
     outerGlowStroke.Transparency = 0.78 + breath * 0.1
@@ -1682,11 +1561,9 @@ trackConn(RunService.RenderStepped:Connect(function(dt)
     local haloSize = 11 + breath * 5
     statusDotHalo.Size = UDim2.fromOffset(haloSize, haloSize)
 
-    -- Subtle aurora orb drift
     orbTop.Position = UDim2.new(0.88, math.sin(elapsed * 0.65) * 10, 0.08, math.cos(elapsed * 0.5) * 8)
     orbBot.Position = UDim2.new(0.12, math.cos(elapsed * 0.55) * 10, 0.96, math.sin(elapsed * 0.6) * 8)
 
-    -- Update floating micro-particles
     for _, p in ipairs(ambientParticles) do
         p.y = p.y - p.speedY * safeDt
         if p.y < -6 then
@@ -1700,7 +1577,6 @@ trackConn(RunService.RenderStepped:Connect(function(dt)
         p.frame.BackgroundTransparency = 1 - (edgeFade * 0.42)
     end
 
-    -- Smooth inertial drag interpolation
     if entranceFinished and not isClosing then
         local alpha = 1 - math.exp(-18 * safeDt)
         currentOffsetX = currentOffsetX + (targetOffsetX - currentOffsetX) * alpha
@@ -1709,7 +1585,6 @@ trackConn(RunService.RenderStepped:Connect(function(dt)
     end
 end))
 
--- Periodic light shimmer sweep across Submit button
 task.spawn(function()
     task.wait(1.1)
     while alive do
@@ -1724,7 +1599,6 @@ task.spawn(function()
     end
 end)
 
--- Responsive viewport resize support (PC resize & mobile rotation)
 local function bindCameraResize()
     local cam = workspace.CurrentCamera
     if not cam then
@@ -1740,10 +1614,6 @@ local function bindCameraResize()
     end))
 end
 bindCameraResize()
-
--- ============================================================================
--- ENTRANCE ANIMATION
--- ============================================================================
 
 tween(backdrop, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
     BackgroundTransparency = 0.56,
@@ -1767,7 +1637,6 @@ openPosTween.Completed:Connect(function()
     entranceFinished = true
 end)
 
-    -- Hiện bảng Get Key trước, sau đó tự kiểm tra key đã lưu (nếu có)
     task.spawn(function()
         task.wait(0.45)
         if not alive or unlockedState or submitting or isClosing then
@@ -1781,7 +1650,6 @@ end)
         end
     end)
 
-    -- Do not initialize the Fishing Master hub until the supplied GUI validates the key.
     while alive and not unlockedState do
         task.wait(0.1)
     end
@@ -1803,32 +1671,6 @@ if not RunBakhiKeyGate() then
     return
 end
 
---[[
-================================================================================
-  BAKHI HUB | AUTO FISHING + AUTO ROD SKILL + AUTO ISLAND QUESTS (UNIFIED V4)
-  Game: [Phiên bản làm lại] Bậc thầy câu cá (Fishing Master Remake)
-  Giao diện: BAKHI UI LIBRARY (Cyan Cyber-Glass) | Tối ưu Mobile & PC
-================================================================================
-  TÍNH NĂNG TÍCH HỢP:
-  1. Gộp Auto Fishing & Auto Rod Skill thành MỘT công tắc duy nhất.
-  2. Thanh máu & màu cá hiển thị bên ngoài màn hình (External Fish HP HUD),
-     tự đổi màu theo độ hiếm cá (Common -> Divine / Boss) và tự ẩn ngay khi
-     câu xong hoặc sổng cá.
-  3. Auto Island Quests dựa trên logic dump:
-     - Tự di chuyển qua các đảo theo thứ tự mở khóa theo Level (1 -> 850) bằng
-       cổng Fast Travel (fast_travel) hoặc bay trực tiếp + RequestStreamAround.
-     - Tự tìm NPC Island Guide (npc_main_island_1..7), kiểm tra điều kiện
-       cần câu đảo (mua EntryRod tại RodShop nếu đủ Coins), nhận & hoàn thành
-       island_quests (bậc Easy) và hỗ trợ hoàn thành quest đang nhận.
-     - Tự động bảo vệ cá nhiệm vụ (namedFish / fish / fishAny) khỏi Auto Sell.
-  4. Tab TELEPORTS riêng biệt (Dropdown chọn đảo + nút Teleport tối ưu Mobile/PC,
-     tự kiểm tra Game Pass Fast Travel / cổng fast_travel / bay an toàn).
-  5. Giữ nguyên chuẩn logic First Pull (Sweetpoint x10), Reeling chống đứt dây,
-     phản đòn QTE (A/W/D) và quản lý Cooldown / Energy / HP cho 4 ô Skill.
-================================================================================
-]]
-
--- Dọn dẹp phiên bản cũ nếu người dùng execute lại script (tương thích _G & getgenv trên Arceus X / PC / Delta)
 do
 	local oldCleanup = (type(_G) == "table" and _G.BakhiFishingCleanup) or nil
 	if type(oldCleanup) ~= "function" and type(getgenv) == "function" then
@@ -1842,7 +1684,6 @@ do
 	end
 end
 
--- Chờ game tải hoàn tất (tối ưu AutoExec trên Arceus X & tất cả PC client)
 if not game:IsLoaded() then
 	pcall(function()
 		game.Loaded:Wait()
@@ -1905,7 +1746,6 @@ if not LocalPlayer then
 	end
 end
 
--- Chờ ReplicatedStorage.Data, Shared và Controllers sẵn sàng (tránh nil khi chạy sớm trên Arceus X / PC / Delta)
 pcall(function()
 	if not RawReplicatedStorage:FindFirstChild("Data") then
 		RawReplicatedStorage:WaitForChild("Data", 8)
@@ -1918,9 +1758,6 @@ pcall(function()
 	end
 end)
 
--- ============================================================================
--- 1. NẠP AN TOÀN CÁC MODULE & PACKET CỦA GAME
--- ============================================================================
 local function FindPath(root, ...)
 	local cur = root
 	for _, name in ipairs({ ... }) do
@@ -1939,7 +1776,6 @@ local function SafeRequire(instance, ...)
 			return result
 		end
 	end
-	-- Fallback qua RawReplicatedStorage nếu cloneref gây lỗi require trên Delta
 	local args = { ... }
 	if #args > 0 then
 		local unpackFn = table.unpack or unpack
@@ -2121,9 +1957,6 @@ local ShopSys = {
 	SkillRequestId = (os.time() % 100000) * 1000,
 }
 
--- ============================================================================
--- 2. BẢNG MÀU ĐỘ HIẾM CỦA CÁ
--- ============================================================================
 local RarityColors = {
 	Common = Color3.fromRGB(210, 218, 232),
 	Uncommon = Color3.fromRGB(65, 230, 125),
@@ -2203,9 +2036,6 @@ local function GetFishVisualInfo(fishId, formIdx)
 	return name, tierLabel, color
 end
 
--- ============================================================================
--- 3. QUẢN LÝ KẾT NỐI & TRẠNG THÁI HỆ THỐNG (STATE MACHINE)
--- ============================================================================
 local Connections = {}
 local ScheduledThreads = {}
 
@@ -2283,7 +2113,7 @@ end
 
 local State = {
 	Enabled = false,
-	Phase = "Idling", -- Idling | Casting | Waiting | FirstPull | Reeling | Caught | Escaped
+	Phase = "Idling",
 	StatusText = "Đang tắt",
 	FishId = "",
 	FishName = "Chưa có mục tiêu",
@@ -2301,13 +2131,11 @@ local State = {
 	CaughtCount = 0,
 	LastSkillUsed = "Chưa dùng",
 
-	-- Trạng thái bay tới khu vực câu cá
 	IsFlying = false,
 	ManualTeleportBusy = false,
 	IsCleaningUp = false,
 	CastTargetPos = nil,
 
-	-- Timers & sequence
 	ClickSequence = 0,
 	NextCastAt = 0,
 	NextReelClickAt = 0,
@@ -2316,21 +2144,17 @@ local State = {
 	StunUntil = 0,
 	StateEnteredAt = 0,
 
-	-- FirstPull tracking
 	FirstPullActive = false,
 	FirstPullSubmitted = false,
 	FirstPullStartServerTime = 0,
 	FirstPullTimeLimit = 2,
 
-	-- QTE tracking
 	QteGeneration = 0,
 	QteActive = false,
 	QteDirection = nil,
 
-	-- Rod Skill Cooldown tracking
 	SlotCooldowns = {},
 
-	-- Auto Stat tracking
 	AutoStats = {
 		handAndEnergy = false,
 		defense = false,
@@ -2341,7 +2165,6 @@ local State = {
 	NextStatCheckAt = 0,
 	StatCursor = 1,
 
-	-- Auto Sell Fish tracking
 	AutoSellEnabled = false,
 	SellRarities = {
 		Common = false,
@@ -2358,7 +2181,6 @@ local State = {
 	ReturnFishingLook = nil,
 	NextSellCheckAt = 0,
 
-	-- Auto Island Quests tracking
 	AutoIslandQuestEnabled = false,
 	QuestTierId = "easy",
 	QuestBusy = false,
@@ -2368,7 +2190,6 @@ local State = {
 	QuestStatus = "Tắt",
 	LastIslandUnlockBannerAt = 0,
 
-	-- Auto Unlock Island Quests tracking
 	AutoUnlockIslandQuestEnabled = false,
 	UnlockQuestBusy = false,
 	UnlockQuestStartedAutoFishing = false,
@@ -2377,7 +2198,6 @@ local State = {
 	UnlockQuestStatus = "Tắt",
 	UnlockQuestDisplayText = "Đang tải tiến độ mở khóa đảo...",
 
-	-- Auto Boss tracking
 	AutoBossEnabled = false,
 	BossBusy = false,
 	BossStartedAutoFishing = false,
@@ -2426,9 +2246,6 @@ local function ClearTargetFishHud()
 	State.FishMaxHP = 0
 end
 
--- ============================================================================
--- 4. KIỂM TRA VỊ TRÍ, KHOẢNG CÁCH DI CHUYỂN & TRANG BỊ CẦN CÂU
--- ============================================================================
 local function GetCharacterParts()
 	local char = LocalPlayer.Character
 	if not char then
@@ -2694,7 +2511,6 @@ local function IsTargetWaterClearForOrigin(originPos, targetPos, islandsFolder)
 			return true
 		end
 	end
-	-- Biển quanh đảo dùng SEA_LEVEL / GetWaterY (không có tag WaterBody): kiểm tra không có đất cạn ngay dưới điểm rơi phao
 	if islandsFolder then
 		local rp = RaycastParams.new()
 		rp.FilterType = Enum.RaycastFilterType.Include
@@ -2721,7 +2537,6 @@ local function FindBestCastAtCurrentSpot()
 		baseFlat = baseFlat.Unit
 	end
 
-	-- Ưu tiên hướng Boss (nếu đang bật Auto Boss) và hướng đang nhìn trước, sau đó quét 12 hướng quanh vị trí đứng
 	local dirs = {}
 	if State.AutoBossEnabled and BossSys.GetActiveBossSpotPart then
 		local curIsl = (IslandRegionController and IslandRegionController:GetCurrentIslandId()) or ""
@@ -2860,7 +2675,9 @@ function QuestSys.ScanAllVisibleIslands()
 	end
 end
 
-function QuestSys.DiscoverIslandAnchorPosition(islandId, canContinueFn, onMethodFn)
+local StopFlying, FlyToPosition
+
+function QuestSys.DiscoverIslandAnchorPosition(islandId, canContinueFn, onMethodFn, useFlyForProbe)
 	local canCont = canContinueFn or function()
 		return not State.IsCleaningUp
 	end
@@ -2913,7 +2730,6 @@ function QuestSys.DiscoverIslandAnchorPosition(islandId, canContinueFn, onMethod
 		return pts
 	end
 
-	-- Bước A: Yêu cầu stream theo hướng các đảo đã biết (không di chuyển nhân vật)
 	if onMethodFn then
 		onMethodFn("Đang dò vị trí đảo " .. tostring(islandId) .. "...")
 	end
@@ -2941,11 +2757,22 @@ function QuestSys.DiscoverIslandAnchorPosition(islandId, canContinueFn, onMethod
 		end
 	end
 
-	-- Bước B: Dịch chuyển trên bầu trời cao qua các đảo trung gian & vòng mở rộng để ép Roblox stream đảo xa (từ đảo 4+)
 	local _, _, hrpNow = GetCharacterParts()
-	local scanY = math.max((hrpNow and hrpNow.Position.Y) or SEA_LEVEL_Y, SEA_LEVEL_Y) + (QuestSys.SafeTeleportAltitude or 180) + 60
+	local scanY = math.max((hrpNow and hrpNow.Position.Y) or SEA_LEVEL_Y, SEA_LEVEL_Y) + (useFlyForProbe and 40 or ((QuestSys.SafeTeleportAltitude or 180) + 60))
 	local visitedIds = {}
 	local roundCount = 0
+
+	local function moveProbeTo(skyPos)
+		if useFlyForProbe then
+			State.IsFlying = true
+			FlyToPosition(skyPos, nil, function()
+				return canCont() and QuestSys.GetIslandAnchorPosition(islandId) == nil
+			end)
+			StopFlying()
+		else
+			QuestSys.TeleportHrpInstant(skyPos, nil)
+		end
+	end
 
 	while canCont() and roundCount < 8 do
 		roundCount = roundCount + 1
@@ -2985,7 +2812,7 @@ function QuestSys.DiscoverIslandAnchorPosition(islandId, canContinueFn, onMethod
 				onMethodFn("Đang dò qua " .. tostring(nextHop.id) .. "...")
 			end
 			local hopSky = Vector3.new(nextHop.pos.X, scanY, nextHop.pos.Z)
-			QuestSys.TeleportHrpInstant(hopSky, nil)
+			moveProbeTo(hopSky)
 			task.spawn(function()
 				pcall(function()
 					LocalPlayer:RequestStreamAroundAsync(nextHop.pos, 1.0)
@@ -3002,13 +2829,14 @@ function QuestSys.DiscoverIslandAnchorPosition(islandId, canContinueFn, onMethod
 		end
 	end
 
-	-- Bước C: Quét trên không quanh điểm xa nhất để stream các đảo ngoài bán kính mặc định
-	for _, probe in ipairs(probePts) do
+	local maxStepC = useFlyForProbe and math.min(#probePts, 12) or #probePts
+	for idx = 1, maxStepC do
+		local probe = probePts[idx]
 		if not canCont() then
 			return nil
 		end
 		local skyProbe = Vector3.new(probe.X, scanY, probe.Z)
-		QuestSys.TeleportHrpInstant(skyProbe, nil)
+		moveProbeTo(skyProbe)
 		task.spawn(function()
 			pcall(function()
 				LocalPlayer:RequestStreamAroundAsync(probe, 0.8)
@@ -3141,7 +2969,6 @@ local function FindNearestFishingSpot(preferredIslandId)
 		return spot, dir
 	end
 
-	-- Fallback: duyệt các hòn đảo từ gần nhất đến xa nhất
 	local sortedIslands = {}
 	for _, isl in ipairs(islandsFolder:GetChildren()) do
 		local pivotPos = isl:GetPivot().Position
@@ -3255,7 +3082,7 @@ local function EnableFlyNoClip()
 	end)
 end
 
-local function StopFlying()
+function StopFlying()
 	CancelThread("AutoFly")
 	State.IsFlying = false
 	DisableFlyNoClip()
@@ -3321,7 +3148,13 @@ function QuestSys.TeleportHrpInstant(targetPos, lookDir)
 	return true
 end
 
-local function FlyToPosition(standPos, lookDir, canContinueFn)
+function FlyToPosition(standPos, lookDir, canContinueFn)
+	if typeof(standPos) == "Vector3" then
+		if standPos.X - 50 < MAP_BOUNDS.MinX then MAP_BOUNDS.MinX = standPos.X - 50 end
+		if standPos.X + 50 > MAP_BOUNDS.MaxX then MAP_BOUNDS.MaxX = standPos.X + 50 end
+		if standPos.Z - 50 < MAP_BOUNDS.MinZ then MAP_BOUNDS.MinZ = standPos.Z - 50 end
+		if standPos.Z + 50 > MAP_BOUNDS.MaxZ then MAP_BOUNDS.MaxZ = standPos.Z + 50 end
+	end
 	EnableFlyNoClip()
 
 	local _, hum0, hrp0 = GetCharacterParts()
@@ -3360,7 +3193,7 @@ local function FlyToPosition(standPos, lookDir, canContinueFn)
 			return true
 		end
 		local dirUnit = delta / dist
-		local rayLen = dist - 1.5
+		local rayLen = math.min(dist - 1.5, 4500)
 		if rayLen <= 0.5 then
 			return true
 		end
@@ -3377,10 +3210,12 @@ local function FlyToPosition(standPos, lookDir, canContinueFn)
 		local rightVec = flatUnit:Cross(Vector3.new(0, 1, 0))
 		local probes = {
 			Vector3.new(0, 0, 0),
-			Vector3.new(0, -1.0, 0),
-			Vector3.new(0, 1.9, 0),
-			rightVec * 1.35,
-			-rightVec * 1.35,
+			Vector3.new(0, -1.2, 0),
+			Vector3.new(0, 2.2, 0),
+			rightVec * 1.6,
+			-rightVec * 1.6,
+			Vector3.new(0, -1.0, 0) + rightVec * 1.3,
+			Vector3.new(0, -1.0, 0) - rightVec * 1.3,
 		}
 		for _, offset in ipairs(probes) do
 			local hit = workspace:Raycast(fromPos + offset, flatUnit * checkDist, rp)
@@ -3392,7 +3227,7 @@ local function FlyToPosition(standPos, lookDir, canContinueFn)
 	end
 
 	local climbClearTargetY = nil
-	local maxFlyY = math.max(hrp0.Position.Y, standPos.Y, SEA_LEVEL_Y) + 180
+	local maxFlyY = math.max(hrp0.Position.Y, standPos.Y, SEA_LEVEL_Y) + 240
 	local lastChar = nil
 
 	while canContinueFn() do
@@ -3440,21 +3275,21 @@ local function FlyToPosition(standPos, lookDir, canContinueFn)
 			if horizDist <= 3.5 then
 				climbClearTargetY = nil
 				moveUnit = fullDelta.Unit
-			elseif IsDirectPathClear(curPos, standPos) then
-				climbClearTargetY = nil
-				moveUnit = fullDelta.Unit
 			else
 				local flatUnit = flatDelta / horizDist
-				local probeDist = math.min(horizDist, 10)
+				local probeDist = math.min(horizDist, 28)
 				local blockedAhead = HasObstacleAhead(curPos, flatUnit, probeDist)
 				local ceilingHit = workspace:Raycast(curPos, Vector3.new(0, 4.5, 0), rp)
 				local canClimb = (not ceilingHit or IsDestSurfaceHit(ceilingHit)) and (curPos.Y < maxFlyY)
 
 				if blockedAhead and canClimb then
-					climbClearTargetY = curPos.Y + 3.0
+					climbClearTargetY = curPos.Y + 6.0
 					moveUnit = Vector3.new(0, 1, 0)
 				elseif climbClearTargetY and curPos.Y < climbClearTargetY and canClimb then
-					moveUnit = Vector3.new(flatUnit.X * 0.35, 0.94, flatUnit.Z * 0.35).Unit
+					moveUnit = Vector3.new(0, 1, 0)
+				elseif IsDirectPathClear(curPos, standPos) then
+					climbClearTargetY = nil
+					moveUnit = fullDelta.Unit
 				else
 					climbClearTargetY = nil
 					moveUnit = flatUnit
@@ -3520,9 +3355,6 @@ local function StartFlyToNearestSpot(preferredIslandId)
 	end)
 end
 
--- ============================================================================
--- 5. HỆ THỐNG TỰ ĐỘNG DÙNG SKILL CẦN CÂU (QUẢN LÝ COOLDOWN & THỜI ĐIỂM)
--- ============================================================================
 local function GetPlayerNumericLevel(playerData)
 	if not playerData then
 		return 1
@@ -3776,9 +3608,6 @@ local function TryUseBestRodSkill()
 	return false
 end
 
--- ============================================================================
--- 6. BẬT / TẮT & ĐỒNG BỘ TRẠNG THÁI
--- ============================================================================
 local OnToggleChangedCallbacks = {}
 
 local function CancelActiveServerSession()
@@ -3870,9 +3699,6 @@ local function SetAutoFishingAndSkillEnabled(enabled, customReason)
 	end
 end
 
--- ============================================================================
--- 7. HỆ THỐNG AUTO ISLAND QUESTS & AUTO UNLOCK ISLAND QUESTS (THEO DUMP)
--- ============================================================================
 function QuestSys.IsAnyQuestFeatureEnabled()
 	return State.AutoIslandQuestEnabled or State.AutoUnlockIslandQuestEnabled or State.AutoBossEnabled
 end
@@ -4472,7 +4298,6 @@ function QuestSys.TeleportToIslandDirect(islandId, canContinueFn, onMethodFn)
 		end
 	end
 
-	-- Bước 1: Teleport lên độ cao an toàn trên trời trước
 	if onMethodFn then
 		onMethodFn("Đang teleport lên độ cao an toàn...")
 	end
@@ -4487,7 +4312,6 @@ function QuestSys.TeleportToIslandDirect(islandId, canContinueFn, onMethodFn)
 		return false, "Teleport bị gián đoạn"
 	end
 
-	-- Nếu đảo ở quá xa (từ đảo 4+) chưa stream tọa độ về client, chủ động dò/stream tới khi thấy tọa độ đích
 	if not anchorPos then
 		anchorPos = QuestSys.DiscoverIslandAnchorPosition(islandId, canCont, onMethodFn)
 	end
@@ -4500,7 +4324,6 @@ function QuestSys.TeleportToIslandDirect(islandId, canContinueFn, onMethodFn)
 
 	safeY = math.max(safeY, anchorPos.Y + (QuestSys.SafeTeleportAltitude or 180))
 
-	-- Bước 2: Teleport thẳng tới tọa độ đảo đích (giữ độ cao an toàn để stream map rồi hạ xuống SpawnPoint/mặt đất)
 	if onMethodFn then
 		onMethodFn("Đang teleport thẳng tới tọa độ đảo đích...")
 	end
@@ -4534,8 +4357,88 @@ function QuestSys.TeleportToIslandDirect(islandId, canContinueFn, onMethodFn)
 	return landed, landed and nil or "Chưa đáp đúng đảo đích"
 end
 
-function QuestSys.FlyToIsland(islandId, canContinueFn)
-	return QuestSys.TeleportToIslandDirect(islandId, canContinueFn, nil)
+function QuestSys.FlyToIsland(islandId, canContinueFn, onMethodFn)
+	local canCont = canContinueFn or function()
+		return not State.IsCleaningUp
+	end
+	local islObj = Catalog and Catalog.Island and Catalog.Island.GetById and Catalog.Island.GetById(islandId)
+	local islLabel = (islObj and islObj.name) or tostring(islandId)
+
+	CancelActiveServerSession()
+	StopFlying()
+
+	local _, hum0, hrp0 = GetCharacterParts()
+	if not hrp0 or not hum0 or hum0.Health <= 0 then
+		return false, "Chưa có nhân vật hợp lệ", "failed"
+	end
+	if hum0.Sit then
+		hum0.Sit = false
+		task.wait(0.05)
+	end
+
+	if onMethodFn then
+		onMethodFn("Đang tìm tọa độ " .. islLabel .. "...")
+	end
+	local anchorPos = QuestSys.GetIslandAnchorPosition(islandId)
+	if not anchorPos then
+		anchorPos = QuestSys.DiscoverIslandAnchorPosition(islandId, canCont, onMethodFn, true)
+	end
+	if not canCont() then
+		StopFlying()
+		return false, "Bay tới đảo bị gián đoạn", "interrupted"
+	end
+	if not anchorPos then
+		StopFlying()
+		return false, "Không tìm thấy tọa độ đảo " .. islLabel, "failed"
+	end
+
+	local landingPos, usedSpawn = QuestSys.ResolveIslandLandingPosition(islandId, anchorPos)
+	if not usedSpawn then
+		landingPos = Vector3.new(landingPos.X, math.max(landingPos.Y, SEA_LEVEL_Y + 10), landingPos.Z)
+	end
+
+	if onMethodFn then
+		onMethodFn("Đang bay tới " .. islLabel .. " (chưa mở khóa)...")
+	end
+	State.IsFlying = true
+	local arrived = FlyToPosition(landingPos, nil, function()
+		return canCont() and State.IsFlying
+	end)
+	StopFlying()
+	if not arrived then
+		if not canCont() then
+			return false, "Bay tới đảo bị gián đoạn", "interrupted"
+		end
+		return false, "Bay tới " .. islLabel .. " thất bại", "failed"
+	end
+
+	local refinedAnchor = QuestSys.GetIslandAnchorPosition(islandId) or anchorPos
+	QuestSys.WaitForIslandStream(islandId, refinedAnchor, canCont)
+	if not canCont() then
+		return false, "Bay tới đảo bị gián đoạn", "interrupted"
+	end
+	refinedAnchor = QuestSys.GetIslandAnchorPosition(islandId) or refinedAnchor
+	local exactLanding = QuestSys.ResolveIslandLandingPosition(islandId, refinedAnchor)
+	local _, _, hrpNow = GetCharacterParts()
+	if hrpNow and (HorizontalDist(hrpNow.Position, exactLanding) > 12 or math.abs(hrpNow.Position.Y - exactLanding.Y) > 12) then
+		State.IsFlying = true
+		local okRefine = FlyToPosition(exactLanding, nil, function()
+			return canCont() and State.IsFlying
+		end)
+		StopFlying()
+		if not okRefine then
+			return false, canCont() and ("Bay hạ cánh tới " .. islLabel .. " thất bại") or "Bay tới đảo bị gián đoạn", "failed"
+		end
+	end
+
+	if SwimmingController and SwimmingController.SetSwimming then
+		pcall(function()
+			SwimmingController:SetSwimming(false)
+		end)
+	end
+
+	local landed = QuestSys.IsLandedAtIsland(islandId) or QuestSys.IsAtIsland(islandId)
+	return landed, landed and nil or ("Chưa tới đúng đảo " .. islLabel), landed and "fly_to_island" or "failed"
 end
 
 function QuestSys.EnsureIslandSpawnSet(islandId, canContinueFn, onMethodFn)
@@ -4553,13 +4456,11 @@ function QuestSys.EnsureIslandSpawnSet(islandId, canContinueFn, onMethodFn)
 		playerData = nil
 	end
 
-	-- Không spam: nếu SpawnIsland hiện tại đã là đảo đích thì bỏ qua Set Spawn
 	if playerData and playerData.SpawnIsland == islandId then
 		return true, "already_set"
 	end
 
 	local curLevel = playerData and GetPlayerNumericLevel(playerData) or 0
-	-- Nếu chưa đủ Level mở khóa đảo thì không gửi SetSpawn (tránh server trả Locked)
 	if playerData and not QuestSys.HasReachedIsland(playerData, islandId) then
 		QuestSys.LastLockedSpawnIslandId = islandId
 		QuestSys.LastLockedSpawnLevel = curLevel
@@ -4593,7 +4494,6 @@ function QuestSys.EnsureIslandSpawnSet(islandId, canContinueFn, onMethodFn)
 			QuestSys.EnsureStreamedAt(anchorPos)
 		end
 
-		-- Tìm npc_car_merchant (NPC chịu trách nhiệm SetSpawnAtUnlockNPC theo dump)
 		local npcPart = QuestSys.FindInteractivePartById("npc_car_merchant", islandId)
 		local waitNpcDeadline = os.clock() + 3.5
 		while not npcPart and os.clock() < waitNpcDeadline and canCont() do
@@ -4645,7 +4545,6 @@ function QuestSys.EnsureIslandSpawnSet(islandId, canContinueFn, onMethodFn)
 			return Extra.SpawnPackets.SetSpawnAtUnlockNPC:Fire()
 		end)
 
-		-- Chỉ thử lại tối đa 1 lần nếu OutOfRange/NotReady sau khi căn chỉnh sát NPC (không spam)
 		if okCall and (status == statusEnum.OutOfRange or status == statusEnum.NotReady) and npcPart and canCont() then
 			task.wait(0.25)
 			MoveNearSpawnNpc(3)
@@ -4667,7 +4566,6 @@ function QuestSys.EnsureIslandSpawnSet(islandId, canContinueFn, onMethodFn)
 		end
 
 		QuestSys.LastLockedSpawnIslandId = nil
-		-- Xác nhận SpawnIsland trong PlayerData đã thực sự cập nhật thành đảo đích
 		local verifyDeadline = os.clock() + 1.8
 		while os.clock() < verifyDeadline and canCont() do
 			local okV, fresh = pcall(function()
@@ -4707,7 +4605,6 @@ function QuestSys.PerformIslandRespawn(islandId, needRespawn, canContinueFn, onM
 		return false, "no_packet"
 	end
 
-	-- Chỉ Respawn sau khi đã xác nhận SpawnIsland là đảo đích
 	local okFetch, playerData = pcall(function()
 		return PlayerDataV2Controller and PlayerDataV2Controller:Fetch(LocalPlayer) or nil
 	end)
@@ -4726,7 +4623,6 @@ function QuestSys.PerformIslandRespawn(islandId, needRespawn, canContinueFn, onM
 		return true, "already_at_spawn"
 	end
 
-	-- Tôn trọng Respawn Cooldown (WorldConfig.Respawn.Cooldown) để không spam Respawn
 	local waitLeft = (QuestSys.LastRespawnAt + QuestSys.RespawnCooldownSec) - os.clock()
 	if waitLeft > 0 then
 		if onMethodFn then
@@ -4766,7 +4662,6 @@ function QuestSys.PerformIslandRespawn(islandId, needRespawn, canContinueFn, onM
 		return false, "respawn_unavailable"
 	end
 
-	-- Xác nhận Respawn hoàn tất và nhân vật đã ổn định tại đảo đích
 	local settleDeadline = os.clock() + 2.5
 	while os.clock() < settleDeadline and canCont() do
 		local _, humNow, hrpNow = GetCharacterParts()
@@ -4819,6 +4714,13 @@ function QuestSys.EnsureOnIsland(islandId, canContinueFn, onMethodFn)
 	if QuestSys.IsLandedAtIsland(islandId) then
 		QuestSys.SuppressLoadingIslands[islandId] = nil
 		return true, nil, "already_there"
+	end
+
+	local okFetchPd, pdNow = pcall(function()
+		return PlayerDataV2Controller and PlayerDataV2Controller:Fetch(LocalPlayer) or nil
+	end)
+	if okFetchPd and pdNow and not QuestSys.HasReachedIsland(pdNow, islandId) then
+		return QuestSys.FlyToIsland(islandId, baseCanCont, onMethodFn)
 	end
 
 	local islObj = Catalog and Catalog.Island and Catalog.Island.GetById and Catalog.Island.GetById(islandId)
@@ -4874,7 +4776,6 @@ function QuestSys.EnsureOnIsland(islandId, canContinueFn, onMethodFn)
 				if not QuestSys.IsLandedAtIsland(islandId) then
 					task.wait(0.25)
 				else
-					-- Đã tới đảo đích: Set Spawn rồi Respawn 1 lần nếu cần và xác nhận vẫn ở đúng đích
 					if not spawnOk then
 						reportStep("Đang Set Spawn tại " .. islLabel .. "...", 0.6)
 						spawnOk, spawnReason = QuestSys.EnsureIslandSpawnSet(islandId, canCont, function(m)
@@ -4901,7 +4802,6 @@ function QuestSys.EnsureOnIsland(islandId, canContinueFn, onMethodFn)
 						reportStep("Chưa ổn định tại đảo đích, tiếp tục dịch chuyển...", 0.5)
 						task.wait(0.25)
 					else
-						-- Đã đến đúng đích: chờ đủ 3 giây và xác nhận nhân vật giữ nguyên tại đích mới dừng
 						local settledOk, settleReason = QuestSys.WaitArrivalSettle(islandId, QuestSys.ArrivalSettleSec, loadKey, canCont, onMethodFn, nil)
 						if settledOk then
 							okFinal = true
@@ -5016,9 +4916,16 @@ function QuestSys.TriggerManualTeleport()
 
 		local ok, err, methodUsed
 		local statusCb = nil
+		local okFetchIsl, pdIsl = pcall(function()
+			return PlayerDataV2Controller and PlayerDataV2Controller:Fetch(LocalPlayer) or nil
+		end)
+		local isIslandUnlocked = (not okFetchIsl or not pdIsl) or QuestSys.HasReachedIsland(pdIsl, islandId)
+		local flyCanCont = function()
+			return not State.IsCleaningUp and QuestSys.ManualTeleToken == myToken
+		end
 
 		if QuestSys.IsLandedAtIsland(islandId) then
-			local pd = PlayerDataV2Controller and PlayerDataV2Controller:Fetch(LocalPlayer) or nil
+			local pd = pdIsl
 			local spawnDiffers = (pd == nil) or (pd.SpawnIsland ~= islandId)
 			local anchorPos = QuestSys.GetIslandAnchorPosition(islandId)
 			local spPos, usedSpawn = nil, false
@@ -5029,7 +4936,20 @@ function QuestSys.TriggerManualTeleport()
 			local _, _, hrp = GetCharacterParts()
 			local farFromSpawn = (usedSpawn and spPos and hrp and HorizontalDist(hrp.Position, spPos) > 25) or false
 
-			if spawnDiffers or (farFromSpawn and spPos) then
+			if not isIslandUnlocked then
+				if farFromSpawn and spPos then
+					State.IsFlying = true
+					local okFlyLocal = FlyToPosition(spPos, nil, function()
+						return flyCanCont() and State.IsFlying
+					end)
+					StopFlying()
+					ok = okFlyLocal
+					err = okFlyLocal and nil or "Bay tới điểm đảo thất bại"
+					methodUsed = okFlyLocal and "fly_to_island" or "failed"
+				else
+					ok, methodUsed = true, "already_there"
+				end
+			elseif spawnDiffers or (farFromSpawn and spPos) then
 				local loadKey = "manual_" .. tostring(myToken)
 				QuestSys.ShowTeleportLoading(loadKey, "Đang dịch chuyển tới " .. selectedName .. "...", islandId)
 				local function reportLocal(msg, prog)
@@ -5110,7 +5030,14 @@ function QuestSys.TriggerManualTeleport()
 				ok, methodUsed = true, "already_there"
 			end
 		else
-			ok, err, methodUsed = QuestSys.EnsureOnIsland(islandId, canCont, statusCb)
+			if not isIslandUnlocked then
+				pcall(function()
+					W:Notify({ Title = "TELEPORTS", Text = selectedName .. " chưa mở khóa - đang bay tới...", Time = 3 })
+				end)
+				ok, err, methodUsed = QuestSys.FlyToIsland(islandId, flyCanCont, statusCb)
+			else
+				ok, err, methodUsed = QuestSys.EnsureOnIsland(islandId, canCont, statusCb)
+			end
 		end
 
 		if QuestSys.ManualTeleToken ~= myToken then
@@ -5124,7 +5051,9 @@ function QuestSys.TriggerManualTeleport()
 
 		if ok then
 			local methodDesc = "Hoàn tất"
-			if methodUsed == "tp_setspawn_respawn" then
+			if methodUsed == "fly_to_island" then
+				methodDesc = "Đã bay tới đảo (chưa mở khóa)"
+			elseif methodUsed == "tp_setspawn_respawn" then
 				methodDesc = "Đã tới + Set Spawn + Respawn"
 			elseif methodUsed == "tp_respawn" then
 				methodDesc = "Đã tới + Respawn (đã có Spawn)"
@@ -5471,9 +5400,6 @@ function QuestSys.SetAutoIslandQuestEnabled(enabled)
 	end
 end
 
--- ============================================================================
--- 7B. HỆ THỐNG AUTO UNLOCK ISLAND QUESTS & TRẠNG THÁI MỞ ĐẢO (THEO DUMP)
--- ============================================================================
 function UnlockQuestSys.ShortIslandName(isl)
 	if not isl then
 		return "?"
@@ -5928,7 +5854,7 @@ end
 function UnlockQuestSys.ComputeStatus(playerData)
 	local plan = UnlockQuestSys.ResolvePlan(playerData)
 	if plan.allUnlocked then
-		State.UnlockQuestDisplayText = "<b>Trạng thái:</b> " .. EscapeRichText(State.UnlockQuestStatus or "Tắt")
+		State.UnlockQuestDisplayText = ""
 		return
 	end
 
@@ -5982,16 +5908,14 @@ function UnlockQuestSys.ComputeStatus(playerData)
 		coinDisplay = string.format("%s/%s", UnlockQuestSys.FormatCompactNumber(coinsHave), UnlockQuestSys.FormatCompactNumber(needCoins))
 	end
 
-	local statusStr = State.UnlockQuestStatus or "Tắt"
 	State.UnlockQuestDisplayText = string.format(
-		"<b>Mở đảo:</b> %s | <b>Nhiệm vụ:</b> %s\n<b>Level:</b> %s | <b>Rod:</b> %s | <b>Coins:</b> %s | <b>Fish:</b> %s\n<b>Trạng thái:</b> %s",
+		"<b>Mở đảo:</b> %s | <b>Nhiệm vụ:</b> %s\n<b>Level:</b> %s | <b>Rod:</b> %s | <b>Coins:</b> %s | <b>Fish:</b> %s",
 		EscapeRichText(UnlockQuestSys.ShortIslandName(targetIsl)),
 		EscapeRichText(questLabel),
 		lvDisplay,
 		rodText,
 		coinDisplay,
-		fishText,
-		EscapeRichText(statusStr)
+		fishText
 	)
 end
 
@@ -6321,9 +6245,6 @@ function UnlockQuestSys.SetEnabled(enabled)
 	end
 end
 
--- ============================================================================
--- 7C. HỆ THỐNG AUTO BOSS (KIỂM TRA ĐIỀU KIỆN CÂU CÁ TỪNG ĐẢO TRƯỚC KHI TELEPORT)
--- ============================================================================
 function BossSys.GetIslandDisplayName(islandId)
 	if not islandId or islandId == "" then
 		return "?"
@@ -6577,7 +6498,6 @@ function BossSys.CollectBossCandidates(playerData)
 		end
 	end
 
-	-- 1. SuperBoss (e.g. Celestial Rainbow on Lotus Island)
 	if SuperBossConfig and SuperBossConfig.Bosses then
 		local now = os.clock()
 		for id, boss in pairs(SuperBossConfig.Bosses) do
@@ -6606,7 +6526,6 @@ function BossSys.CollectBossCandidates(playerData)
 		end
 	end
 
-	-- 2. Weather Bosses (Active Weather Events -> Catalog.Boss.GetPool)
 	local activeEvents = BossSys.GetLiveActiveEvents()
 	if Catalog and Catalog.Boss and Catalog.Boss.GetPool then
 		for eventId, _ in pairs(activeEvents) do
@@ -6621,7 +6540,6 @@ function BossSys.CollectBossCandidates(playerData)
 		end
 	end
 
-	-- 3. Active BossRegion spawns in Workspace (BossSpawnerFXActive == true)
 	local bossTag = (RegionConfig and RegionConfig.BossTag) or "BossRegion"
 	for _, part in ipairs(CollectionService:GetTagged(bossTag)) do
 		if part:IsA("BasePart") and BossSys.IsPartBossFxActive(part) then
@@ -6632,7 +6550,6 @@ function BossSys.CollectBossCandidates(playerData)
 		end
 	end
 
-	-- 4. Permanent Island Pool Bosses (Catalog.Boss.GetIslandIds / GetIslandBoss)
 	if Catalog and Catalog.Boss and Catalog.Boss.GetIslandIds and Catalog.Boss.GetIslandBoss then
 		for _, islId in ipairs(Catalog.Boss.GetIslandIds()) do
 			local entry = Catalog.Boss.GetIslandBoss(islId)
@@ -6694,7 +6611,6 @@ function BossSys.RunStep()
 		return
 	end
 
-	-- Xác nhận lại lần cuối điều kiện câu cá của đảo trước khi di chuyển / Teleport
 	local canFishNow, failFishReason = BossSys.CanFishOnIsland(playerData, target.islandId)
 	if not canFishNow then
 		State.BossTargetIslandId = nil
@@ -6790,7 +6706,6 @@ function BossSys.SetEnabled(enabled)
 		end
 	end
 end
-
 
 function ShopSys.ParseModeCount(mode)
 	return (mode == "x10") and 10 or 1
@@ -7158,9 +7073,6 @@ end
 ShopSys.BuildRodOptions()
 ShopSys.UpdateStatus()
 
--- ============================================================================
--- 8. THỰC THI CHU TRÌNH CÂU CÁ TỰ ĐỘNG (CAST -> FIRST PULL -> REEL & QTE)
--- ============================================================================
 local function TriggerFirstPull()
 	if State.FirstPullSubmitted or State.Phase ~= "FirstPull" then
 		return
@@ -7316,9 +7228,6 @@ local function PerformAutoReelClick(now)
 	FishingPackets.FishReelPull:Fire(State.ClickSequence)
 end
 
--- ============================================================================
--- 9. LẮNG NGHE PACKET SERVER ĐỂ ĐỒNG BỘ CHÍNH XÁC 100%
--- ============================================================================
 local function SetupPacketHooks()
 	if not FishingPackets then
 		return
@@ -7599,9 +7508,6 @@ local function SetupPacketHooks()
 	end
 end
 
--- ============================================================================
--- 10. VÒNG LẶP CHÍNH HEARTBEAT, AUTO STAT & AUTO SELL (BẢO VỆ CÁ QUEST)
--- ============================================================================
 local STAT_ORDER = {
 	{ index = 1, key = "handAndEnergy" },
 	{ index = 2, key = "defense" },
@@ -8059,9 +7965,6 @@ local function StartMainLoop()
 	end))
 end
 
--- ============================================================================
--- 11. BAKHI UI LIBRARY (GIAO DIỆN CHÍNH CỦA HUB)
--- ============================================================================
 local UI = {
 	ps = Players,
 	uis = UserInputService,
@@ -8631,9 +8534,65 @@ function L:Window(o)
 	fr.AnchorPoint, fr.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
 	for _, x in pairs(fr:GetDescendants()) do if x:IsA("GuiObject") then x.Active = false end end
 
+	local function getViewportSize()
+		local cam = workspace.CurrentCamera
+		if cam and cam.ViewportSize and cam.ViewportSize.X > 0 and cam.ViewportSize.Y > 0 then
+			return cam.ViewportSize
+		end
+		return UI.ViewportSize(sg)
+	end
+
+	local function clampMenuPos(x, y)
+		local vp = getViewportSize()
+		local scale = (sc and sc.Scale and sc.Scale > 0) and sc.Scale or 1
+		local halfW = UI.ww * scale * 0.5
+		local halfH = UI.wh * scale * 0.5
+		local minX = halfW
+		local maxX = math.max(halfW, vp.X - halfW)
+		local minY = halfH + UI.TopInset()
+		local maxY = math.max(minY, vp.Y - halfH)
+		return math.clamp(x, minX, maxX), math.clamp(y, minY, maxY)
+	end
+
+	local function clampLogoPos(x, y)
+		local vp = getViewportSize()
+		local flScaleObj = fl:FindFirstChildOfClass("UIScale")
+		local flScale = (flScaleObj and flScaleObj.Scale and flScaleObj.Scale > 0) and flScaleObj.Scale or 1
+		local flSize = 44 * flScale
+		local minX = 4
+		local maxX = math.max(4, vp.X - flSize - 4)
+		local minY = UI.TopInset() + 4
+		local maxY = math.max(minY, vp.Y - flSize - 4)
+		return math.clamp(x, minX, maxX), math.clamp(y, minY, maxY)
+	end
+
+	local dragState = {
+		menu = {active = false, hasDragged = false, targetOffsetX = 0, targetOffsetY = 0, currentOffsetX = 0, currentOffsetY = 0},
+		logo = {active = false, hasDragged = false, moved = false, suppressUntil = 0, targetOffsetX = 16, targetOffsetY = UI.TopInset() + 8, currentOffsetX = 16, currentOffsetY = UI.TopInset() + 8},
+	}
+
 	local function fx()
 		W.sv = UI.fit(sg, mn, sc)
-		fl.Position = UDim2.fromOffset(16, UI.TopInset() + 8)
+		local m = dragState.menu
+		if not m.hasDragged then
+			m.targetOffsetX, m.targetOffsetY = clampMenuPos(mn.Position.X.Offset, mn.Position.Y.Offset)
+			m.currentOffsetX, m.currentOffsetY = m.targetOffsetX, m.targetOffsetY
+			mn.Position = UDim2.fromOffset(m.currentOffsetX, m.currentOffsetY)
+		else
+			m.targetOffsetX, m.targetOffsetY = clampMenuPos(m.targetOffsetX, m.targetOffsetY)
+			m.currentOffsetX, m.currentOffsetY = clampMenuPos(m.currentOffsetX, m.currentOffsetY)
+			mn.Position = UDim2.fromOffset(m.currentOffsetX, m.currentOffsetY)
+		end
+		local l = dragState.logo
+		if not l.hasDragged then
+			l.targetOffsetX, l.targetOffsetY = clampLogoPos(16, UI.TopInset() + 8)
+			l.currentOffsetX, l.currentOffsetY = l.targetOffsetX, l.targetOffsetY
+			fl.Position = UDim2.fromOffset(l.currentOffsetX, l.currentOffsetY)
+		else
+			l.targetOffsetX, l.targetOffsetY = clampLogoPos(l.targetOffsetX, l.targetOffsetY)
+			l.currentOffsetX, l.currentOffsetY = clampLogoPos(l.currentOffsetX, l.currentOffsetY)
+			fl.Position = UDim2.fromOffset(l.currentOffsetX, l.currentOffsetY)
+		end
 	end
 	fx()
 	task.defer(fx)
@@ -8666,7 +8625,7 @@ function L:Window(o)
 
 	local swp = UI.mk("Frame", {Name = "Sweep", Size = UDim2.fromScale(1, 1), BackgroundColor3 = UI.wt, BorderSizePixel = 0, ZIndex = 40, Parent = cr}, {UI.rc(18)})
 	local sgd = UI.mk("UIGradient", {Rotation = 20, Offset = Vector2.new(-1, 0), Transparency = UI.ns({0, 1, 0.42, 1, 0.47, 0.82, 0.5, 0.74, 0.53, 0.82, 0.58, 1, 1, 1}), Parent = swp})
-	
+
 	local s0, b0 = 3, 0
 
 	local function hb(dt)
@@ -8855,7 +8814,12 @@ function L:Window(o)
 	end
 
 	local function tg() if W.op then W:Hide() else W:Show() end end
-	fl.Activated:Connect(tg)
+	fl.Activated:Connect(function()
+		if dragState.logo.moved or os.clock() < dragState.logo.suppressUntil then
+			return
+		end
+		tg()
+	end)
 	nb.Activated:Connect(function() W:Hide() end)
 
 	local arm, an = false, 0
@@ -8874,45 +8838,146 @@ function L:Window(o)
 	end)
 
 	local dr
-	local function dg(f, m)
-		f.InputBegan:Connect(function(i)
-			if i.UserInputType ~= UI.mb and i.UserInputType ~= UI.tc then return end
-			if f == tb and i.Position.X > tb.AbsolutePosition.X + tb.AbsoluteSize.X - 80 * sc.Scale then return end
-			local targetObj = m and fl or mn
-			local p0, q0 = targetObj.Position, i.Position
-			dr = {i = i, mv = function(p)
-				local v, z = p - q0, UI.ViewportSize(sg)
-				if not m then
-					local x, y = UI.ww * sc.Scale / 2, UI.wh * sc.Scale / 2
-					local topY = y + UI.TopInset()
-					mn.Position = UDim2.fromOffset(
-						math.clamp(p0.X.Offset + v.X, x, math.max(x, z.X - x)),
-						math.clamp(p0.Y.Offset + v.Y, topY, math.max(topY, z.Y - y))
-					)
-				else
-					local minY = UI.TopInset() + 4
-					fl.Position = UDim2.fromOffset(
-						math.clamp(p0.X.Offset + v.X, 4, math.max(4, z.X - 48)),
-						math.clamp(p0.Y.Offset + v.Y, minY, math.max(minY, z.Y - 48))
-					)
-				end
-			end}
-		end)
+	local function isPointInGuiObject(gui, px, py)
+		if not gui or not gui.Visible then return false end
+		local pos, size = gui.AbsolutePosition, gui.AbsoluteSize
+		if size.X <= 0 or size.Y <= 0 then return false end
+		return px >= pos.X and px <= (pos.X + size.X) and py >= pos.Y and py <= (pos.Y + size.Y)
 	end
-	dg(tb)
-	dg(fl, true)
+
+	local function isMenuInteractivePoint(pos)
+		local px, py = pos.X, pos.Y
+		if isPointInGuiObject(fl, px, py) or isPointInGuiObject(xb, px, py) or isPointInGuiObject(nb, px, py) then
+			return true
+		end
+		if ov.Visible and isPointInGuiObject(ov, px, py) then
+			return true
+		end
+		if isPointInGuiObject(nv, px, py) then
+			for _, T in pairs(W.Tabs) do
+				if isPointInGuiObject(T.Btn, px, py) then
+					return true
+				end
+			end
+		end
+		local cur = W.Current
+		if cur and isPointInGuiObject(pa, px, py) then
+			local pg = cur.Page
+			if pg and isPointInGuiObject(pg, px, py) then
+				if pg.AbsoluteCanvasSize.Y > pg.AbsoluteSize.Y and px >= (pg.AbsolutePosition.X + pg.AbsoluteSize.X - 12 * math.max(sc.Scale, 0.01)) then
+					return true
+				end
+			end
+			for _, e in pairs(cur.Rows or {}) do
+				if e.Kind ~= "Section" and e.Kind ~= "Label" and isPointInGuiObject(e.Row, px, py) then
+					return true
+				end
+			end
+		end
+		return false
+	end
+
+	local function isDragEndInput(startInput, endedInput)
+		if not startInput then return false end
+		return (endedInput == startInput)
+			or (startInput.UserInputType == UI.mb and endedInput.UserInputType == UI.mb)
+			or (startInput.UserInputType == UI.tc and (endedInput.UserInputType == UI.tc or startInput.UserInputState == Enum.UserInputState.End))
+	end
+
+	mn.InputBegan:Connect(function(i)
+		if i.UserInputType ~= UI.mb and i.UserInputType ~= UI.tc then return end
+		if dr or dragState.logo.active or dragState.menu.active then return end
+		if isMenuInteractivePoint(i.Position) then return end
+		local m = dragState.menu
+		m.active = true
+		m.input = i
+		m.startPointer = i.Position
+		m.startTargetX = m.targetOffsetX
+		m.startTargetY = m.targetOffsetY
+	end)
+
+	fl.InputBegan:Connect(function(i)
+		if i.UserInputType ~= UI.mb and i.UserInputType ~= UI.tc then return end
+		if dr or dragState.logo.active then return end
+		local l = dragState.logo
+		l.active = true
+		l.input = i
+		l.moved = false
+		l.startPointer = i.Position
+		l.startTargetX = l.targetOffsetX
+		l.startTargetY = l.targetOffsetY
+	end)
+
 	table.insert(W.cn, UI.uis.InputChanged:Connect(function(i)
-		if not dr or (i.UserInputType ~= UI.mm and i ~= dr.i) then return end
-		dr.mv(i.Position)
+		if dr and (i.UserInputType == UI.mm or i == dr.i) then
+			dr.mv(i.Position)
+		end
+		local m = dragState.menu
+		if m.active and m.input and ((i.UserInputType == UI.mm and m.input.UserInputType == UI.mb) or i == m.input) then
+			local dx = i.Position.X - m.startPointer.X
+			local dy = i.Position.Y - m.startPointer.Y
+			m.hasDragged = true
+			m.targetOffsetX, m.targetOffsetY = clampMenuPos(m.startTargetX + dx, m.startTargetY + dy)
+		end
+		local l = dragState.logo
+		if l.active and l.input and ((i.UserInputType == UI.mm and l.input.UserInputType == UI.mb) or i == l.input) then
+			local dx = i.Position.X - l.startPointer.X
+			local dy = i.Position.Y - l.startPointer.Y
+			if not l.moved and (dx * dx + dy * dy) > 36 then
+				l.moved = true
+				l.suppressUntil = os.clock() + 0.25
+			end
+			if l.moved then
+				l.hasDragged = true
+				l.targetOffsetX, l.targetOffsetY = clampLogoPos(l.startTargetX + dx, l.startTargetY + dy)
+			end
+		end
 	end))
+
 	table.insert(W.cn, UI.uis.InputEnded:Connect(function(i)
-		if not dr then return end
-		local isEnd = (i == dr.i)
-			or (dr.i.UserInputType == UI.mb and i.UserInputType == UI.mb)
-			or (dr.i.UserInputType == UI.tc and (i.UserInputType == UI.tc or dr.i.UserInputState == Enum.UserInputState.End))
-		if not isEnd then return end
-		if dr.up then dr.up() end
-		dr = nil
+		if dr and isDragEndInput(dr.i, i) then
+			if dr.up then dr.up() end
+			dr = nil
+		end
+		local m = dragState.menu
+		if m.active and isDragEndInput(m.input, i) then
+			m.active = false
+			m.input = nil
+		end
+		local l = dragState.logo
+		if l.active and isDragEndInput(l.input, i) then
+			if l.moved then
+				l.suppressUntil = os.clock() + 0.2
+			end
+			l.active = false
+			l.input = nil
+			l.moved = false
+		end
+	end))
+
+	table.insert(W.cn, RunService.RenderStepped:Connect(function(dt)
+		if dead then return end
+		local alpha = 1 - math.exp(-18 * math.min(dt, 0.05))
+		local m = dragState.menu
+		if math.abs(m.targetOffsetX - m.currentOffsetX) > 0.01 or math.abs(m.targetOffsetY - m.currentOffsetY) > 0.01 then
+			m.currentOffsetX = m.currentOffsetX + (m.targetOffsetX - m.currentOffsetX) * alpha
+			m.currentOffsetY = m.currentOffsetY + (m.targetOffsetY - m.currentOffsetY) * alpha
+			if not m.active and math.abs(m.targetOffsetX - m.currentOffsetX) < 0.05 and math.abs(m.targetOffsetY - m.currentOffsetY) < 0.05 then
+				m.currentOffsetX = m.targetOffsetX
+				m.currentOffsetY = m.targetOffsetY
+			end
+			mn.Position = UDim2.fromOffset(m.currentOffsetX, m.currentOffsetY)
+		end
+		local l = dragState.logo
+		if math.abs(l.targetOffsetX - l.currentOffsetX) > 0.01 or math.abs(l.targetOffsetY - l.currentOffsetY) > 0.01 then
+			l.currentOffsetX = l.currentOffsetX + (l.targetOffsetX - l.currentOffsetX) * alpha
+			l.currentOffsetY = l.currentOffsetY + (l.targetOffsetY - l.currentOffsetY) * alpha
+			if not l.active and math.abs(l.targetOffsetX - l.currentOffsetX) < 0.05 and math.abs(l.targetOffsetY - l.currentOffsetY) < 0.05 then
+				l.currentOffsetX = l.targetOffsetX
+				l.currentOffsetY = l.targetOffsetY
+			end
+			fl.Position = UDim2.fromOffset(l.currentOffsetX, l.currentOffsetY)
+		end
 	end))
 	table.insert(W.cn, UI.uis.InputBegan:Connect(function(i)
 		if i.UserInputType ~= UI.kb or W.kw or not W.key or i.KeyCode ~= W.key or UI.uis:GetFocusedTextBox() then return end
@@ -9297,16 +9362,12 @@ function L:Window(o)
 	return W
 end
 
--- ============================================================================
--- 12. KHỞI TẠO CỬA SỔ BAKHI HUB & THANH MÁU CÁ BÊN NGOÀI MÀN HÌNH
--- ============================================================================
 local W = L:Window({
 	Title = "BAKHI HUB",
 	Subtitle = "MASTER FISHING",
 	Config = "BakhiHub_FishingSkill"
 })
 
--- THANH MÁU CÁ BÊN NGOÀI MÀN HÌNH (ẨN KHI CHƯA CÂU / MẤT NGAY KHI CÂU XONG)
 local Hud = {}
 Hud.IsMobile = UI.uis.TouchEnabled and not UI.uis.MouseEnabled
 Hud.Width = Hud.IsMobile and 210 or 250
@@ -9330,7 +9391,6 @@ Hud.Frame = UI.mk("Frame", {
 
 Hud.Stroke = Hud.Frame:FindFirstChildOfClass("UIStroke")
 
--- Góc trang trí đồng bộ phong cách BAKHI UI
 UI.mk("Frame", {
 	Position = UDim2.fromOffset(-5, 3),
 	Size = UDim2.new(0, 2, 1, -6),
@@ -9388,9 +9448,6 @@ Hud.SubInfo = UI.tl({
 	Parent = Hud.Frame
 })
 
--- ============================================================================
--- 12B. ĐỔI TÊN HIỂN THỊ TRÊN ĐẦU PLAYER THÀNH "Bakhi Hub" (GIỮ TÊN THẬT & TRÁNH TAMPER)
--- ============================================================================
 local Nametag = {}
 Nametag.Gui = UI.mk("BillboardGui", {
 	Name = "BakhiHubPlayerNametag",
@@ -9455,7 +9512,6 @@ function Nametag.Attach()
 	local origLabel = surface and surface:FindFirstChild("Label")
 	if origLabel and origLabel:IsA("TextLabel") then
 		Nametag.HiddenLabel = origLabel
-		-- Chỉ ẩn hiển UI.thị, KHÔNG sửa .Text để giữ nguyên tên UI.thật và tránh NameTamper
 		if origLabel.Visible then
 			origLabel.Visible = false
 		end
@@ -9537,9 +9593,6 @@ do
 	end
 end
 
--- ============================================================================
--- 13. CREATE BAKHI HUB TABS
--- ============================================================================
 local Tabs = {}
 Tabs.Main = W:Tab({ Name = "main" })
 Tabs.Main:Section({ Name = "Auto Fishing" })
@@ -9876,7 +9929,6 @@ Tabs.Settings:Button({
 	end
 })
 
--- Đồng bộ trạng UI.thái nút Toggle khi script tự tắt
 table.insert(OnToggleChangedCallbacks, function(isOn, reason)
 	if Tabs.UnifiedToggle and Tabs.UnifiedToggle:Get() ~= isOn then
 		Tabs.UnifiedToggle:Set(isOn)
@@ -9912,9 +9964,6 @@ table.insert(OnToggleChangedCallbacks, function(isOn, reason)
 	end
 end)
 
--- ============================================================================
--- 14. VÒNG LẶP CẬP NHẬT THANH MÁU NGOÀI MÀN HÌNH & TRẠNG THÁI QUEST
--- ============================================================================
 Hud.LastVisible = false
 task.spawn(function()
 	while W and W.Gui and W.Gui.Parent do
@@ -9974,6 +10023,9 @@ task.spawn(function()
 		if State.UnlockQuestDisplayText ~= UnlockQuestSys.LastRendered and UnlockQuestSys.StatusLabel then
 			UnlockQuestSys.LastRendered = State.UnlockQuestDisplayText
 			UnlockQuestSys.StatusLabel:Set(State.UnlockQuestDisplayText)
+			if UnlockQuestSys.StatusLabel.Row then
+				UnlockQuestSys.StatusLabel.Row.Visible = (State.UnlockQuestDisplayText ~= "")
+			end
 		end
 
 		Nametag.Attach()
@@ -9982,9 +10034,6 @@ task.spawn(function()
 	end
 end)
 
--- ============================================================================
--- 15. KHỞI CHẠY LOGIC & GẮN CLEANUP VÀO WINDOW DESTROY
--- ============================================================================
 SetupPacketHooks()
 StartMainLoop()
 W:ApplySavedConfig()
@@ -9995,7 +10044,6 @@ TrackConnection(LocalPlayer.OnTeleport:Connect(function()
 	end
 end))
 
--- Đồng bộ nếu người chơi bấm nút AutoFishing có sẵn trong PlayerGui.Rod2
 task.spawn(function()
 	local playerGui = LocalPlayer:FindFirstChildOfClass("PlayerGui")
 	if not playerGui then
@@ -10015,7 +10063,6 @@ task.spawn(function()
 end)
 
 local CleanupState = { origDestroy = W.Destroy, isCleaningUp = false }
-
 
 _G.BakhiFishingCleanup = function()
 	if CleanupState.isCleaningUp then
@@ -10083,3 +10130,4 @@ if type(UI.ge) == "table" and UI.ge ~= _G then
 	UI.ge.BakhiFishingCleanup = _G.BakhiFishingCleanup
 	UI.ge.BakhiHub_AutoFishing = _G.BakhiHub_AutoFishing
 end
+
