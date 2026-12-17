@@ -19,6 +19,9 @@ local HttpService = game:GetService("HttpService")
 local GET_KEY_LINK = "https://getkeybakhihub.giaphu23062008.workers.dev/fishing-master"
 local DISCORD_LINK = "https://discord.gg/2jusQEux88"
 local KEY_SAVE_FILE = "BakhiHub_FishingMaster_Key.txt"
+local PERMANENT_KEYS = {
+    ["PHU"] = true,
+}
 
 local function resolveKeyExecFn(name, direct)
     if type(direct) == "function" then
@@ -79,6 +82,11 @@ local onSubmitKey = function(key)
     local cleanKey = tostring(key or ""):match("^%s*(.-)%s*$"):upper()
     if cleanKey == "" then
         return false, "Vui lòng nhập key."
+    end
+
+    if PERMANENT_KEYS[cleanKey] then
+        saveValidKey(cleanKey)
+        return true, "Key vĩnh viễn hợp lệ! Đang mở Fishing Master..."
     end
 
     local requestFn = resolveKeyExecFn("request", request)
@@ -1732,6 +1740,10 @@ local TweenService = SafeService("TweenService")
 local GuiService = SafeService("GuiService")
 local HttpService = SafeService("HttpService")
 local CollectionService = SafeService("CollectionService")
+local okVirtualUser, VirtualUser = pcall(SafeService, "VirtualUser")
+if not okVirtualUser then
+	VirtualUser = nil
+end
 
 local LocalPlayer = Players.LocalPlayer
 if not LocalPlayer then
@@ -2138,11 +2150,17 @@ local State = {
 
 	ClickSequence = 0,
 	NextCastAt = 0,
+	CastCooldownUntil = 0,
 	NextReelClickAt = 0,
 	NextSkillCheckAt = 0,
 	SkillWindowUntil = 0,
 	StunUntil = 0,
 	StateEnteredAt = 0,
+	PendingLootConfirm = false,
+	GrantLootSeenAt = 0,
+	FishingLootSeenAt = 0,
+	LoadingHoldSeenAt = 0,
+	ConsecutiveCastResets = 0,
 
 	FirstPullActive = false,
 	FirstPullSubmitted = false,
@@ -2219,6 +2237,95 @@ local function SetPhase(newPhase, statusMsg)
 	State.StateEnteredAt = os.clock()
 	if statusMsg then
 		State.StatusText = statusMsg
+	end
+end
+
+local function MarkCastCooldown(delaySec)
+	local minDelay = (FishingConfig and FishingConfig.General and FishingConfig.General.CastCancelDelay) or 0.5
+	local waitSec = math.max(minDelay + 0.08, delaySec or 0)
+	local target = os.clock() + waitSec
+	if target > State.CastCooldownUntil then
+		State.CastCooldownUntil = target
+	end
+	if target > State.NextCastAt then
+		State.NextCastAt = target
+	end
+end
+
+local function FlushPendingLootConfirm()
+	if not State.PendingLootConfirm then
+		return false
+	end
+	State.PendingLootConfirm = false
+	if FishingPackets and FishingPackets.FishLootConfirm then
+		pcall(function()
+			FishingPackets.FishLootConfirm:Fire()
+		end)
+		return true
+	end
+	return false
+end
+
+local function DismissStuckLootUI(now)
+	if not LootController then
+		State.GrantLootSeenAt = 0
+		State.FishingLootSeenAt = 0
+		return
+	end
+	local grantActive = false
+	if LootController.IsGrantLootActive then
+		local okG, resG = pcall(function()
+			return LootController:IsGrantLootActive()
+		end)
+		grantActive = okG and resG == true
+	end
+	if grantActive then
+		if State.GrantLootSeenAt == 0 then
+			State.GrantLootSeenAt = now
+		elseif (now - State.GrantLootSeenAt) >= 2.5 then
+			State.GrantLootSeenAt = 0
+			pcall(function()
+				if LootController.ResetGrant then
+					LootController:ResetGrant()
+				end
+				local refs = LootController._refs
+				if refs and refs.grant and refs.grant.frame then
+					refs.grant.frame.Visible = false
+				end
+				if refs and refs.backdrop then
+					refs.backdrop.BackgroundTransparency = 1
+					refs.backdrop.Active = false
+					refs.backdrop.Interactable = false
+				end
+			end)
+		end
+	else
+		State.GrantLootSeenAt = 0
+	end
+
+	local fishLootActive = false
+	if State.Phase == "Idling" and LootController.IsFishingLootActive then
+		local okF, resF = pcall(function()
+			return LootController:IsFishingLootActive()
+		end)
+		fishLootActive = okF and resF == true
+	end
+	if fishLootActive then
+		if State.FishingLootSeenAt == 0 then
+			State.FishingLootSeenAt = now
+		elseif (now - State.FishingLootSeenAt) >= 2.5 then
+			State.FishingLootSeenAt = 0
+			pcall(function()
+				if LootController.Reset then
+					LootController:Reset()
+				end
+			end)
+			if FlushPendingLootConfirm() then
+				MarkCastCooldown(0.4)
+			end
+		end
+	else
+		State.FishingLootSeenAt = 0
 	end
 end
 
@@ -3614,7 +3721,9 @@ local function CancelActiveServerSession()
 	if not FishingPackets then
 		return
 	end
-	if State.Phase == "Casting" or State.Phase == "Waiting" or State.Phase == "FirstPull" or State.Phase == "Reeling" then
+	local flushed = FlushPendingLootConfirm()
+	local hadActive = (State.Phase == "Casting" or State.Phase == "Waiting" or State.Phase == "FirstPull" or State.Phase == "Reeling")
+	if hadActive then
 		if FishingPackets.FishCancel then
 			pcall(function()
 				FishingPackets.FishCancel:Fire()
@@ -3625,6 +3734,9 @@ local function CancelActiveServerSession()
 				FishingPackets.FishGiveUp:Fire()
 			end)
 		end
+	end
+	if hadActive or flushed then
+		MarkCastCooldown(0.65)
 	end
 end
 
@@ -3643,6 +3755,7 @@ local function SetAutoFishingAndSkillEnabled(enabled, customReason)
 	CancelThread("AutoQTE")
 	CancelThread("LootConfirm")
 	CancelThread("PostResultReset")
+	FlushPendingLootConfirm()
 
 	if enabled then
 		if FishingPackets and FishingPackets.AutoFishingToggle then
@@ -3655,7 +3768,11 @@ local function SetAutoFishingAndSkillEnabled(enabled, customReason)
 		State.FirstPullSubmitted = false
 		State.QteActive = false
 		State.QteDirection = nil
-		State.NextCastAt = os.clock() + 0.1
+		State.GrantLootSeenAt = 0
+		State.FishingLootSeenAt = 0
+		State.LoadingHoldSeenAt = 0
+		State.ConsecutiveCastResets = 0
+		State.NextCastAt = math.max(os.clock() + 0.1, State.CastCooldownUntil)
 		ClearTargetFishHud()
 		if State.IsSelling then
 			State.PausedForSell = true
@@ -7090,22 +7207,40 @@ local function PerformAutoCast()
 	if not State.Enabled or State.Phase ~= "Idling" or State.IsFlying or QuestSys.IsAnyQuestBusy() or State.ManualTeleportBusy then
 		return
 	end
+	local now = os.clock()
+	if now < State.CastCooldownUntil then
+		State.NextCastAt = State.CastCooldownUntil
+		return
+	end
 	local _, hum, hrp = GetCharacterParts()
 	if not hrp or not hum or hum.Health <= 0 then
 		State.StatusText = "Đang chờ nhân vật hồi sinh..."
-		State.NextCastAt = os.clock() + 1.0
+		State.NextCastAt = now + 1.0
 		return
 	end
 	if not FishingPackets or not FishingPackets.FishCast then
 		State.StatusText = "Lỗi: Không tìm thấy FishCast"
 		return
 	end
+	DismissStuckLootUI(now)
 	if UIController and UIController.IsGameplayBlocked and UIController:IsGameplayBlocked() then
 		State.StatusText = "Đang mở giao diện, tạm chờ..."
+		State.NextCastAt = now + 0.5
 		return
 	end
 	if LootController and LootController.IsGrantLootActive and LootController:IsGrantLootActive() then
 		State.StatusText = "Đang nhận thưởng..."
+		State.NextCastAt = now + 0.4
+		return
+	end
+	if FlushPendingLootConfirm() then
+		MarkCastCooldown(0.35)
+		State.StatusText = "Đang đồng bộ nhận cá..."
+		return
+	end
+	if skillCastBlockedFn and skillCastBlockedFn(LocalPlayer) then
+		State.StatusText = "Đang chờ hồi chiêu skill..."
+		State.NextCastAt = now + 0.25
 		return
 	end
 
@@ -7156,10 +7291,30 @@ local function PerformAutoCast()
 
 	local activeQuestIslandId = QuestSys.GetActiveQuestTargetIslandId()
 	if next(QuestSys.LoadingState.holders) ~= nil then
-		return
+		if State.LoadingHoldSeenAt == 0 then
+			State.LoadingHoldSeenAt = now
+		end
+		if not QuestSys.IsAnyQuestBusy() and (now - State.LoadingHoldSeenAt) >= 5.0 then
+			State.LoadingHoldSeenAt = 0
+			pcall(QuestSys.HideTeleportLoading, nil, true)
+		else
+			State.StatusText = "Đang tải đảo, chờ đồng bộ..."
+			State.NextCastAt = now + 0.5
+			return
+		end
+	else
+		State.LoadingHoldSeenAt = 0
 	end
 	if QuestSys.IsAnyQuestFeatureEnabled() then
-		if not activeQuestIslandId or not QuestSys.IsLandedAtIsland(activeQuestIslandId) then
+		if not activeQuestIslandId then
+			State.StatusText = "Đang chờ xác định đảo mục tiêu..."
+			State.NextCastAt = now + 0.6
+			return
+		end
+		if not QuestSys.IsLandedAtIsland(activeQuestIslandId) then
+			State.StatusText = "Đang quay lại đảo mục tiêu..."
+			State.NextCastAt = now + 0.8
+			StartFlyToNearestSpot(activeQuestIslandId)
 			return
 		end
 	end
@@ -7238,6 +7393,8 @@ local function SetupPacketHooks()
 			if not State.Enabled then
 				return
 			end
+			State.ConsecutiveCastResets = 0
+			State.PendingLootConfirm = false
 			SetPhase("Waiting", string.format("Đang chờ cá cắn câu (%.1fs)...", waitDuration or 0))
 		end))
 	end
@@ -7395,12 +7552,18 @@ local function SetupPacketHooks()
 			State.QteActive = false
 			State.QteDirection = nil
 			State.CastTargetPos = nil
+			State.ConsecutiveCastResets = 0
 			CancelThread("AutoQTE")
 
 			local caughtName = GetFishVisualInfo(fishId)
 			ClearTargetFishHud()
 
 			if not State.Enabled then
+				if caught and not autoSold and FishingPackets.FishLootConfirm then
+					pcall(function()
+						FishingPackets.FishLootConfirm:Fire()
+					end)
+				end
 				return
 			end
 
@@ -7412,29 +7575,33 @@ local function SetupPacketHooks()
 				SetPhase("Caught", "Câu thành công: " .. caughtName)
 				local waitReset = recastDelay + 0.25
 				if not autoSold and FishingPackets.FishLootConfirm then
+					State.PendingLootConfirm = true
 					waitReset = confirmDelay + recastDelay + 0.35
 					ScheduleDelay("LootConfirm", confirmDelay + 0.1, function()
-						if State.Enabled then
-							pcall(function()
-								FishingPackets.FishLootConfirm:Fire()
-							end)
+						if FlushPendingLootConfirm() then
+							MarkCastCooldown(0.45)
 						end
 					end)
+				else
+					State.PendingLootConfirm = false
+					MarkCastCooldown(recastDelay)
 				end
 				ScheduleDelay("PostResultReset", waitReset, function()
 					if State.Enabled and (State.Phase == "Caught" or State.Phase == "Escaped") then
 						ClearTargetFishHud()
 						SetPhase("Idling", "Chuẩn bị quăng cần tiếp...")
-						State.NextCastAt = os.clock() + 0.15
+						MarkCastCooldown(0.2)
 					end
 				end)
 			else
+				State.PendingLootConfirm = false
 				SetPhase("Escaped", "Cá sổng! Chuẩn bị quăng lại...")
+				MarkCastCooldown(recastDelay + 0.25)
 				ScheduleDelay("PostResultReset", recastDelay + 0.6, function()
 					if State.Enabled and (State.Phase == "Caught" or State.Phase == "Escaped") then
 						ClearTargetFishHud()
 						SetPhase("Idling", "Chuẩn bị quăng cần tiếp...")
-						State.NextCastAt = os.clock() + 0.15
+						MarkCastCooldown(0.15)
 					end
 				end)
 			end
@@ -7449,11 +7616,35 @@ local function SetupPacketHooks()
 			State.CastTargetPos = nil
 			CancelThread("AutoQTE")
 			ClearTargetFishHud()
+			local reasonStr = tostring(reason)
+			if reasonStr == "SessionActive" or reasonStr == "StateBusy" then
+				FlushPendingLootConfirm()
+			end
 			if not State.Enabled then
 				return
 			end
-			SetPhase("Idling", "Reset phiên (" .. tostring(reason) .. "), thử lại...")
-			State.NextCastAt = os.clock() + 0.8
+			State.ConsecutiveCastResets = State.ConsecutiveCastResets + 1
+			SetPhase("Idling", "Reset phiên (" .. reasonStr .. "), thử lại...")
+			if reasonStr == "CastCooldown" or reasonStr == "SessionActive" or reasonStr == "StateBusy" then
+				if reasonStr == "SessionActive" and FishingPackets.FishCancel then
+					pcall(function()
+						FishingPackets.FishCancel:Fire()
+					end)
+				end
+				MarkCastCooldown(1.15)
+			elseif reasonStr == "NoRodEquipped" then
+				EnsureRodEquipped()
+				MarkCastCooldown(0.8)
+			elseif reasonStr == "SatchelFull" and State.AutoSellEnabled and not State.IsSelling then
+				MarkCastCooldown(1.5)
+				StartAutoSellRoutine(true)
+			else
+				MarkCastCooldown(0.85)
+			end
+			if State.ConsecutiveCastResets >= 2 and (reasonStr == "InvalidTarget" or reasonStr == "TooFar" or reasonStr == "NotInRegion" or reasonStr == "RegionNotFishable" or reasonStr == "MapBlocked" or reasonStr == "Swimming" or reasonStr == "Seated") then
+				State.ConsecutiveCastResets = 0
+				StartFlyToNearestSpot(QuestSys.GetActiveQuestTargetIslandId())
+			end
 		end))
 	end
 
@@ -7910,10 +8101,15 @@ local function StartMainLoop()
 			return
 		end
 
+		if State.IsFlying and not ScheduledThreads["AutoFly"] then
+			StopFlying()
+		end
+
 		if (State.Phase == "Caught" or State.Phase == "Escaped") and (now - State.StateEnteredAt) >= 5.0 then
+			FlushPendingLootConfirm()
 			ClearTargetFishHud()
 			SetPhase("Idling", "Sẵn sàng quăng cần...")
-			State.NextCastAt = now + 0.25
+			MarkCastCooldown(0.3)
 		end
 
 		if State.Phase == "Idling" then
@@ -7922,12 +8118,12 @@ local function StartMainLoop()
 				PerformAutoCast()
 			end
 		elseif State.Phase == "Casting" then
-			if (now - State.StateEnteredAt) > 6.0 then
+			if (now - State.StateEnteredAt) > 6.5 then
 				CancelActiveServerSession()
 				State.CastTargetPos = nil
 				ClearTargetFishHud()
 				SetPhase("Idling", "Quá thời gian chờ phản hồi, quăng lại...")
-				State.NextCastAt = now + 0.6
+				MarkCastCooldown(0.65)
 			end
 		elseif State.Phase == "Waiting" then
 			if (now - State.StateEnteredAt) > 25.0 then
@@ -7935,7 +8131,7 @@ local function StartMainLoop()
 				State.CastTargetPos = nil
 				ClearTargetFishHud()
 				SetPhase("Idling", "Chờ quá lâu, làm mới lượt câu...")
-				State.NextCastAt = now + 0.6
+				MarkCastCooldown(0.65)
 			end
 		elseif State.Phase == "FirstPull" then
 			if State.FirstPullActive and not State.FirstPullSubmitted then
@@ -7947,7 +8143,7 @@ local function StartMainLoop()
 				elseif FishingController and FishingController.GetPullBarValue then
 					pullVal = FishingController:GetPullBarValue() or 0
 				end
-				if pullVal >= 0.88 or elapsed >= (State.FirstPullTimeLimit - 0.12) then
+				if (elapsed >= 0.15 and pullVal >= 0.88) or elapsed >= (State.FirstPullTimeLimit - 0.12) then
 					TriggerFirstPull()
 				end
 			elseif (now - State.StateEnteredAt) > ((State.FirstPullTimeLimit or 2) + 5.0) then
@@ -7956,7 +8152,7 @@ local function StartMainLoop()
 				State.FirstPullSubmitted = false
 				ClearTargetFishHud()
 				SetPhase("Idling", "Quá thời gian FirstPull, làm mới lượt câu...")
-				State.NextCastAt = now + 0.6
+				MarkCastCooldown(0.65)
 			end
 		elseif State.Phase == "Reeling" then
 			TryUseBestRodSkill()
@@ -10034,8 +10230,50 @@ task.spawn(function()
 	end
 end)
 
+local function StartHiddenAntiAfk()
+	local lastAntiAfkAt = 0
+	local function pulseAntiAfk()
+		if State.IsCleaningUp then
+			return
+		end
+		lastAntiAfkAt = os.clock()
+		if not VirtualUser then
+			local okSvc, vu = pcall(SafeService, "VirtualUser")
+			if okSvc and vu then
+				VirtualUser = vu
+			end
+		end
+		if VirtualUser then
+			pcall(function()
+				VirtualUser:CaptureController()
+				VirtualUser:ClickButton2(Vector2.new())
+			end)
+		end
+	end
+	if LocalPlayer and LocalPlayer.Idled then
+		pcall(function()
+			TrackConnection(LocalPlayer.Idled:Connect(pulseAntiAfk))
+		end)
+	end
+	CancelThread("HiddenAntiAfk")
+	ScheduledThreads["HiddenAntiAfk"] = task.spawn(function()
+		while not State.IsCleaningUp do
+			local waitSec = 240 + math.random(0, 45)
+			task.wait(waitSec)
+			if State.IsCleaningUp then
+				break
+			end
+			if (os.clock() - lastAntiAfkAt) >= waitSec then
+				pulseAntiAfk()
+			end
+		end
+		ScheduledThreads["HiddenAntiAfk"] = nil
+	end)
+end
+
 SetupPacketHooks()
 StartMainLoop()
+StartHiddenAntiAfk()
 W:ApplySavedConfig()
 
 TrackConnection(LocalPlayer.OnTeleport:Connect(function()
