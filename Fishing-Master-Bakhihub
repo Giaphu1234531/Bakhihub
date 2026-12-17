@@ -1,3 +1,5 @@
+local ENABLE_KEY_GATE = false
+
 local function RunBakhiKeyGate()
 
 local Players = game:GetService("Players")
@@ -19,9 +21,6 @@ local HttpService = game:GetService("HttpService")
 local GET_KEY_LINK = "https://getkeybakhihub.giaphu23062008.workers.dev/fishing-master"
 local DISCORD_LINK = "https://discord.gg/2jusQEux88"
 local KEY_SAVE_FILE = "BakhiHub_FishingMaster_Key.txt"
-local PERMANENT_KEYS = {
-    ["PHU"] = true,
-}
 
 local function resolveKeyExecFn(name, direct)
     if type(direct) == "function" then
@@ -82,11 +81,6 @@ local onSubmitKey = function(key)
     local cleanKey = tostring(key or ""):match("^%s*(.-)%s*$"):upper()
     if cleanKey == "" then
         return false, "Vui lòng nhập key."
-    end
-
-    if PERMANENT_KEYS[cleanKey] then
-        saveValidKey(cleanKey)
-        return true, "Key vĩnh viễn hợp lệ! Đang mở Fishing Master..."
     end
 
     local requestFn = resolveKeyExecFn("request", request)
@@ -1675,7 +1669,12 @@ end)
     return true
 end
 
-if not RunBakhiKeyGate() then
+if ENABLE_KEY_GATE then
+    if not RunBakhiKeyGate() then
+        return
+    end
+elseif tostring(game.PlaceId) ~= "99925503388128" then
+    warn("[BAKHI HUB] Script này chỉ dành cho Fishing Master.")
     return
 end
 
@@ -1883,6 +1882,12 @@ local Extra = {
 	BossSpawnerFX = SafeRequirePath("Shared", "Lib", "BossSpawnerFX"),
 	BossRegionPackets = SafeRequirePath("Data", "Packets", "BossRegionPackets"),
 	SuperBossPackets = SafeRequirePath("Data", "Packets", "SuperBossPackets"),
+	RaidPackets = SafeRequirePath("Data", "Packets", "RaidPackets"),
+	RaidConfig = SafeRequirePath("Data", "Config", "RaidConfig"),
+	RaidEnums = SafeRequirePath("Data", "Enums", "RaidEnums"),
+	RaidController = SafeRequire(FindPath(ControllersFolder, "RaidController")),
+	raidWindow = SafeRequirePath("Shared", "Lib", "raidWindow"),
+	getItemCount = SafeRequirePath("Shared", "getItemCount"),
 }
 
 local QuestSys = {
@@ -1944,6 +1949,25 @@ local BossSys = {
 	SuperBossActiveUntil = {},
 	CachedActiveEvents = nil,
 	LastStreamProbeAt = 0,
+}
+
+local RaidSys = {
+	Toggle = nil,
+	StatusLabel = nil,
+	LastRendered = "",
+	Phase = 0,
+	Started = 0,
+	Done = 0,
+	EndsAt = 0,
+	Slot = 0,
+	FishLeft = 0,
+	FishTotal = 0,
+	SpotCooldowns = {},
+	LastCastSpot = nil,
+	LastPadAttemptAt = 0,
+	LastStartNpcAttemptAt = 0,
+	LastClaimAttemptAt = 0,
+	LastExchangeAttemptAt = 0,
 }
 
 local ShopSys = {
@@ -2222,6 +2246,12 @@ local State = {
 	BossTargetIslandId = nil,
 	BossTargetName = nil,
 	BossStatus = "Tắt",
+
+	AutoRaidEnabled = false,
+	RaidBusy = false,
+	RaidStartedAutoFishing = false,
+	RaidTargetIslandId = nil,
+	RaidStatus = "Tắt",
 }
 
 local DirectionToKey = (FishingConfig and FishingConfig.Counter and FishingConfig.Counter.DirectionToKey) or {
@@ -2505,7 +2535,9 @@ local function IsCastPositionValid(targetPos)
 	end
 
 	local playerData = PlayerDataV2Controller and PlayerDataV2Controller:Fetch(LocalPlayer) or nil
-	local inRaid = IslandRegionController and (IslandRegionController:GetRaidRegionId() ~= "") or false
+	local inRaid = (IslandRegionController and (IslandRegionController:GetRaidRegionId() ~= ""))
+		or (RaidSys and RaidSys.IsInActiveRaid and RaidSys.IsInActiveRaid())
+		or false
 
 	local failReason = FishingCastRules.ResolveGates({
 		isSwimming = function()
@@ -2631,6 +2663,9 @@ local function IsTargetWaterClearForOrigin(originPos, targetPos, islandsFolder)
 end
 
 local function FindBestCastAtCurrentSpot()
+	if RaidSys and RaidSys.IsInActiveRaid and RaidSys.IsInActiveRaid() and RaidSys.FindBestRaidCastTarget then
+		return RaidSys.FindBestRaidCastTarget()
+	end
 	local _, _, hrp = GetCharacterParts()
 	if not hrp then
 		return nil, nil
@@ -3783,6 +3818,8 @@ local function SetAutoFishingAndSkillEnabled(enabled, customReason)
 			SetPhase("Idling", State.QuestStatus or "Đang chuẩn bị nhiệm vụ đảo...")
 		elseif State.AutoBossEnabled then
 			SetPhase("Idling", State.BossStatus or "Đang tìm Boss...")
+		elseif State.AutoRaidEnabled then
+			SetPhase("Idling", State.RaidStatus or "Đang chuẩn bị Auto Raid...")
 		else
 			State.IsFlying = false
 			SetPhase("Idling", "Starting Auto Fishing...")
@@ -3817,11 +3854,11 @@ local function SetAutoFishingAndSkillEnabled(enabled, customReason)
 end
 
 function QuestSys.IsAnyQuestFeatureEnabled()
-	return State.AutoIslandQuestEnabled or State.AutoUnlockIslandQuestEnabled or State.AutoBossEnabled
+	return State.AutoIslandQuestEnabled or State.AutoUnlockIslandQuestEnabled or State.AutoBossEnabled or (State.AutoRaidEnabled and State.RaidTargetIslandId ~= nil)
 end
 
 function QuestSys.IsAnyQuestBusy()
-	return State.QuestBusy or State.UnlockQuestBusy or State.BossBusy
+	return State.QuestBusy or State.UnlockQuestBusy or State.BossBusy or State.RaidBusy
 end
 
 function QuestSys.GetActiveQuestTargetIslandId()
@@ -3833,6 +3870,9 @@ function QuestSys.GetActiveQuestTargetIslandId()
 	end
 	if State.AutoBossEnabled and State.BossTargetIslandId then
 		return State.BossTargetIslandId
+	end
+	if State.AutoRaidEnabled and State.RaidTargetIslandId then
+		return State.RaidTargetIslandId
 	end
 	return nil
 end
@@ -4020,6 +4060,23 @@ function QuestSys.GetProtectedQuestFishUidSet(playerData)
 		for uid, entry in pairs(fishes) do
 			if type(entry) == "table" and entry.fishId == questCfg.tracker.fishId then
 				protected[uid] = true
+			end
+		end
+	end
+
+	if State.AutoRaidEnabled and Extra.RaidConfig and Extra.RaidConfig.Exchange then
+		local exCfg = Extra.RaidConfig.Exchange
+		local exRarity = exCfg.Rarity or "Legendary"
+		local perIsl = exCfg.PerIsland or 1
+		for _, islId in ipairs(exCfg.Islands or {}) do
+			local uids = nil
+			if Extra.QuestFishRules and Extra.QuestFishRules.SelectIsland then
+				uids = Extra.QuestFishRules.SelectIsland(fishes, islId, exRarity, nil, perIsl)
+			end
+			if type(uids) == "table" then
+				for _, uid in ipairs(uids) do
+					protected[uid] = true
+				end
 			end
 		end
 	end
@@ -5479,6 +5536,13 @@ function QuestSys.SetAutoIslandQuestEnabled(enabled)
 			BossSys.SetEnabled(false)
 		end
 	end
+	if enabled and State.AutoRaidEnabled then
+		if RaidSys.Toggle and RaidSys.Toggle:Get() ~= false then
+			RaidSys.Toggle:Set(false)
+		else
+			RaidSys.SetEnabled(false)
+		end
+	end
 	State.AutoIslandQuestEnabled = enabled
 	CancelThread("AutoIslandQuest")
 	State.QuestBusy = false
@@ -6304,6 +6368,13 @@ function UnlockQuestSys.SetEnabled(enabled)
 			BossSys.SetEnabled(false)
 		end
 	end
+	if enabled and State.AutoRaidEnabled then
+		if RaidSys.Toggle and RaidSys.Toggle:Get() ~= false then
+			RaidSys.Toggle:Set(false)
+		else
+			RaidSys.SetEnabled(false)
+		end
+	end
 	State.AutoUnlockIslandQuestEnabled = enabled
 	CancelThread("AutoUnlockIslandQuest")
 	State.UnlockQuestBusy = false
@@ -6787,6 +6858,13 @@ function BossSys.SetEnabled(enabled)
 			UnlockQuestSys.SetEnabled(false)
 		end
 	end
+	if enabled and State.AutoRaidEnabled then
+		if RaidSys.Toggle and RaidSys.Toggle:Get() ~= false then
+			RaidSys.Toggle:Set(false)
+		else
+			RaidSys.SetEnabled(false)
+		end
+	end
 
 	State.AutoBossEnabled = enabled
 	CancelThread("AutoBoss")
@@ -6820,6 +6898,942 @@ function BossSys.SetEnabled(enabled)
 			SetAutoFishingAndSkillEnabled(false, "Đã tắt Auto Boss")
 		else
 			State.BossStartedAutoFishing = false
+		end
+	end
+end
+
+function RaidSys.GetPhaseEnum(name, fallback)
+	local tbl = Extra.RaidEnums and Extra.RaidEnums.Phase
+	return (tbl and tbl[name]) ~= nil and tbl[name] or fallback
+end
+
+function RaidSys.GetStatusEnum(name, fallback)
+	local tbl = Extra.RaidEnums and Extra.RaidEnums.Status
+	return (tbl and tbl[name]) ~= nil and tbl[name] or fallback
+end
+
+function RaidSys.SyncFromController()
+	local rc = Extra.RaidController
+	if type(rc) ~= "table" then
+		return
+	end
+	if type(rc._phase) == "number" then
+		RaidSys.Phase = rc._phase
+	end
+	if type(rc._started) == "number" then
+		RaidSys.Started = rc._started
+	end
+	if type(rc._done) == "number" then
+		RaidSys.Done = rc._done
+	end
+	if type(rc._endsAt) == "number" then
+		RaidSys.EndsAt = rc._endsAt
+	end
+	if type(rc._slot) == "number" then
+		RaidSys.Slot = rc._slot
+	end
+	if type(rc._fishLeft) == "number" then
+		RaidSys.FishLeft = rc._fishLeft
+	end
+	if type(rc._fishTotal) == "number" then
+		RaidSys.FishTotal = rc._fishTotal
+	end
+end
+
+function RaidSys.IsInActiveRaid()
+	local awaitReady = RaidSys.GetPhaseEnum("AwaitReady", 3)
+	if RaidSys.Phase >= awaitReady and RaidSys.Phase <= RaidSys.GetPhaseEnum("Failed", 6) then
+		return true
+	end
+	return IslandRegionController and (IslandRegionController:GetRaidRegionId() ~= "") or false
+end
+
+function RaidSys.IsJoiningOrWaitingOnPad()
+	local counting = RaidSys.GetPhaseEnum("Counting", 1)
+	local locked = RaidSys.GetPhaseEnum("Locked", 2)
+	return (RaidSys.Slot or 0) > 0 and (RaidSys.Phase == counting or RaidSys.Phase == locked)
+end
+
+function RaidSys.CanCastInRaid()
+	if not RaidSys.IsInActiveRaid() or State.RaidBusy then
+		return false
+	end
+	local running = RaidSys.GetPhaseEnum("Running", 4)
+	return RaidSys.Phase == running and (RaidSys.Started or 0) > (RaidSys.Done or 0)
+end
+
+function RaidSys.GetActiveSlotFolder()
+	local slotsFolder = workspace:FindFirstChild("RaidSlots")
+	if not slotsFolder then
+		return nil
+	end
+	if (RaidSys.Slot or 0) > 0 then
+		local direct = slotsFolder:FindFirstChild("Slot" .. tostring(RaidSys.Slot))
+		if direct then
+			return direct
+		end
+	end
+	local _, _, hrp = GetCharacterParts()
+	if not hrp then
+		return nil
+	end
+	local bestFolder, bestDist = nil, math.huge
+	for _, child in ipairs(slotsFolder:GetChildren()) do
+		local okPivot, pivot = pcall(function()
+			return child:GetPivot().Position
+		end)
+		if okPivot and pivot then
+			local d = HorizontalDist(hrp.Position, pivot)
+			if d < bestDist then
+				bestDist = d
+				bestFolder = child
+			end
+		end
+	end
+	return (bestDist <= 3000) and bestFolder or nil
+end
+
+function RaidSys.GetTicketCount(playerData)
+	local ticketId = (Extra.RaidConfig and Extra.RaidConfig.TicketId) or "raid_ticket"
+	if type(Extra.getItemCount) == "function" then
+		local ok, cnt = pcall(Extra.getItemCount, playerData, ticketId)
+		if ok and type(cnt) == "number" then
+			return cnt
+		end
+	end
+	local items = playerData and playerData.Inventory and playerData.Inventory.Items
+	local rec = type(items) == "table" and items[ticketId] or nil
+	return (type(rec) == "table" and type(rec.count) == "number") and rec.count or 0
+end
+
+function RaidSys.GetExchangeLeft(playerData)
+	local cfg = Extra.RaidConfig
+	local cap = (cfg and cfg.ExchangesPerWindow) or 4
+	local raidData = playerData and playerData.Raid
+	if type(raidData) ~= "table" or not Extra.raidWindow or not Extra.raidWindow.Used then
+		return cap, nil
+	end
+	local nowSrv = workspace:GetServerTimeNow()
+	local used = Extra.raidWindow.Used(raidData.ExchangeWindowStart or 0, raidData.ExchangeCount or 0, nowSrv)
+	local rem = Extra.raidWindow.Remaining and Extra.raidWindow.Remaining(raidData.ExchangeWindowStart or 0, nowSrv) or nil
+	return math.max(0, cap - used), rem
+end
+
+function RaidSys.FindMissingExchangeIsland(playerData)
+	local cfg = Extra.RaidConfig
+	local exCfg = cfg and cfg.Exchange
+	local islands = (exCfg and exCfg.Islands) or { "island_starter", "island_jungle", "island_desert", "island_snow" }
+	local rarity = (exCfg and exCfg.Rarity) or "Legendary"
+	local perIsland = (exCfg and exCfg.PerIsland) or 1
+	local fishes = playerData and playerData.Inventory and playerData.Inventory.Fishes or {}
+
+	for _, islId in ipairs(islands) do
+		local owned = 0
+		if Extra.QuestFishRules and Extra.QuestFishRules.SelectIsland then
+			local list = Extra.QuestFishRules.SelectIsland(fishes, islId, rarity, nil, perIsland)
+			owned = type(list) == "table" and #list or 0
+		end
+		if owned < perIsland then
+			return islId
+		end
+	end
+	return nil
+end
+
+function RaidSys.FormatClock(sec)
+	local s = math.max(0, math.ceil(sec or 0))
+	return string.format("%02d:%02d", math.floor(s / 60), s % 60)
+end
+
+function RaidSys.ResolveInstPos(inst)
+	if not inst then
+		return nil
+	end
+	if inst:IsA("Attachment") then
+		return inst.WorldPosition
+	elseif inst:IsA("BasePart") then
+		return inst.Position
+	elseif inst:IsA("Model") then
+		local primary = inst.PrimaryPart or inst:FindFirstChild("HumanoidRootPart") or inst:FindFirstChildWhichIsA("BasePart", true)
+		if primary and primary:IsA("BasePart") then
+			return primary.Position
+		end
+		local okP, cf = pcall(function()
+			return inst:GetPivot()
+		end)
+		return (okP and cf) and cf.Position or nil
+	end
+	local bp = inst:FindFirstChildWhichIsA("BasePart", true)
+	return bp and bp.Position or nil
+end
+
+function RaidSys.FindStartNpcInSlot(slotFolder, targetIslandIdx, wantWon)
+	local startNpcId = (Extra.RaidConfig and Extra.RaidConfig.InteractiveIds and Extra.RaidConfig.InteractiveIds.StartNpc) or "npc_raid_start"
+	local tag = (InteractiveUtil and InteractiveUtil.INTERACTIVE_TAG) or "Interactive"
+	local idAttr = (InteractiveUtil and InteractiveUtil.ID_ATTRIBUTE) or "InteractiveId"
+	local _, _, hrp = GetCharacterParts()
+	local bestPos, bestDist = nil, math.huge
+
+	local function checkCandidate(inst)
+		if inst:GetAttribute(idAttr) ~= startNpcId then
+			return
+		end
+		if wantWon and inst:GetAttribute("RaidWon") ~= true then
+			return
+		end
+		if targetIslandIdx and not wantWon then
+			local attrIsl = inst:GetAttribute("RaidIsland")
+			if type(attrIsl) == "number" and attrIsl ~= targetIslandIdx then
+				return
+			end
+		end
+		local anchor = (InteractiveUtil and InteractiveUtil.ResolveAnchor and InteractiveUtil.ResolveAnchor(inst))
+		local pos = anchor and anchor.Position or RaidSys.ResolveInstPos(inst)
+		if pos then
+			local d = hrp and HorizontalDist(hrp.Position, pos) or 0
+			if d < bestDist then
+				bestDist = d
+				bestPos = pos
+			end
+		end
+	end
+
+	for _, inst in ipairs(CollectionService:GetTagged(tag)) do
+		if (not slotFolder) or inst:IsDescendantOf(slotFolder) then
+			checkCandidate(inst)
+		end
+	end
+	if not bestPos and slotFolder then
+		for _, desc in ipairs(slotFolder:GetDescendants()) do
+			if desc:GetAttribute(idAttr) == startNpcId then
+				checkCandidate(desc)
+			end
+		end
+	end
+	if not bestPos and slotFolder and targetIslandIdx then
+		local indicators = slotFolder:FindFirstChild("Indicators")
+		local ind = indicators and indicators:FindFirstChild(tostring(targetIslandIdx))
+		if ind then
+			bestPos = RaidSys.ResolveInstPos(ind:FindFirstChildWhichIsA("Attachment") or ind)
+		end
+	end
+	return bestPos
+end
+
+function RaidSys.IsSpotAvailable(spot, now)
+	if not spot or not spot.Parent then
+		return false
+	end
+	if (RaidSys.SpotCooldowns[spot] or 0) > now then
+		return false
+	end
+	if spot:GetAttribute("Active") == false or spot:GetAttribute("Enabled") == false then
+		return false
+	end
+	if spot:GetAttribute("Taken") == true or spot:GetAttribute("Occupied") == true or spot:GetAttribute("Claimed") == true or spot:GetAttribute("InUse") == true then
+		return false
+	end
+	for _, attrName in ipairs({ "Owner", "ClaimedBy", "UserId", "Player", "PlayerId", "Occupant" }) do
+		local val = spot:GetAttribute(attrName)
+		if val ~= nil and val ~= "" and val ~= 0 and val ~= LocalPlayer.UserId and val ~= LocalPlayer.Name then
+			return false
+		end
+	end
+	return true
+end
+
+function RaidSys.GetActiveFishSpots(slotFolder, islandIdx)
+	local result = {}
+	if not slotFolder then
+		return result
+	end
+	local fishSpotsName = (Extra.RaidConfig and Extra.RaidConfig.Template and Extra.RaidConfig.Template.FishSpots) or "FishSpots"
+	local indicatorPos = nil
+	local indicators = slotFolder:FindFirstChild("Indicators")
+	local ind = indicators and islandIdx and indicators:FindFirstChild(tostring(islandIdx))
+	if ind then
+		indicatorPos = RaidSys.ResolveInstPos(ind:FindFirstChildWhichIsA("Attachment") or ind)
+	end
+
+	local folders = {}
+	for _, desc in ipairs(slotFolder:GetDescendants()) do
+		if desc.Name == fishSpotsName and (desc:IsA("Folder") or desc:IsA("Model")) then
+			table.insert(folders, desc)
+		end
+	end
+	if #folders == 0 then
+		return result
+	end
+
+	local now = os.clock()
+	local _, _, hrp = GetCharacterParts()
+	for _, folder in ipairs(folders) do
+		local folderIslMatch = (islandIdx ~= nil) and (folder.Parent and (folder.Parent.Name == tostring(islandIdx)))
+		for _, child in ipairs(folder:GetChildren()) do
+			if (child:IsA("BasePart") or child:IsA("Model")) and RaidSys.IsSpotAvailable(child, now) then
+				local pos = RaidSys.ResolveInstPos(child)
+				if pos then
+					local wy = (WaterBody and WaterBody.SurfaceY) and (WaterBody.SurfaceY(pos.X, pos.Z, pos.Y + 24) or WaterBody.SurfaceY(pos.X, pos.Z)) or nil
+					local waterPos = Vector3.new(pos.X, wy or pos.Y, pos.Z)
+					local dInd = indicatorPos and HorizontalDist(waterPos, indicatorPos) or 0
+					local dSelf = hrp and HorizontalDist(hrp.Position, waterPos) or 0
+					table.insert(result, {
+						spot = child,
+						pos = waterPos,
+						folderMatch = folderIslMatch,
+						indDist = dInd,
+						selfDist = dSelf,
+					})
+				end
+			end
+		end
+	end
+
+	table.sort(result, function(a, b)
+		if a.folderMatch ~= b.folderMatch then
+			return a.folderMatch
+		end
+		if indicatorPos and math.abs(a.indDist - b.indDist) > 120 then
+			return a.indDist < b.indDist
+		end
+		return a.selfDist < b.selfDist
+	end)
+	return result
+end
+
+function RaidSys.BuildSpotRaycastFilter(slotFolder)
+	local exclude = {}
+	local char = LocalPlayer and LocalPlayer.Character
+	if char then
+		table.insert(exclude, char)
+	end
+	local fishSpotsName = (Extra.RaidConfig and Extra.RaidConfig.Template and Extra.RaidConfig.Template.FishSpots) or "FishSpots"
+	if slotFolder then
+		for _, desc in ipairs(slotFolder:GetDescendants()) do
+			if desc.Name == fishSpotsName then
+				table.insert(exclude, desc)
+			elseif desc:IsA("BasePart") and (desc.Material == Enum.Material.Water or desc.Name:lower():find("water")) then
+				table.insert(exclude, desc)
+			end
+		end
+	end
+	if WaterBody and WaterBody.GetParts then
+		for _, wp in ipairs(WaterBody.GetParts()) do
+			table.insert(exclude, wp)
+		end
+	end
+	return exclude
+end
+
+function RaidSys.ProbeDryGroundAt(cx, cz, startY, waterRefY, rp)
+	local probeOrigin = Vector3.new(cx, startY, cz)
+	for _ = 1, 3 do
+		local hit = workspace:Raycast(probeOrigin, Vector3.new(0, -240, 0), rp)
+		if not hit or not hit.Instance then
+			return nil
+		end
+		local inst = hit.Instance
+		local isWaterLike = (hit.Material == Enum.Material.Water)
+			or (inst.Transparency >= 0.95)
+			or CollectionService:HasTag(inst, "WaterBody")
+		if isWaterLike then
+			probeOrigin = hit.Position - Vector3.new(0, 0.25, 0)
+		else
+			if hit.Normal.Y < 0.65 then
+				return nil
+			end
+			if hit.Position.Y <= (waterRefY + 0.35) then
+				return nil
+			end
+			local standPos = hit.Position + Vector3.new(0, 3.2, 0)
+			local waterYAtStand = WaterBody and WaterBody.SurfaceY and WaterBody.SurfaceY(standPos.X, standPos.Z, standPos.Y)
+			local submerged = WaterBody and WaterBody.IsGroundSubmerged and WaterBody.IsGroundSubmerged(hit.Position, standPos.Y)
+			if submerged or (waterYAtStand and standPos.Y <= waterYAtStand + 1.2) then
+				return nil
+			end
+			return standPos
+		end
+	end
+	return nil
+end
+
+function RaidSys.FindDryShoreNearSpot(spotPos, slotFolder)
+	if not spotPos then
+		return nil, nil
+	end
+	local rp = RaycastParams.new()
+	rp.FilterType = Enum.RaycastFilterType.Exclude
+	rp.FilterDescendantsInstances = RaidSys.BuildSpotRaycastFilter(slotFolder)
+	rp.RespectCanCollide = true
+	rp.IgnoreWater = true
+
+	local waterRefY = (WaterBody and WaterBody.SurfaceY and (WaterBody.SurfaceY(spotPos.X, spotPos.Z, spotPos.Y + 24) or WaterBody.SurfaceY(spotPos.X, spotPos.Z))) or spotPos.Y
+	local rayStartY = math.max(waterRefY, spotPos.Y, SEA_LEVEL_Y) + 120
+	local radii = { 26, 32, 20, 36, 14, 40, 10, 43 }
+
+	for _, r in ipairs(radii) do
+		for step = 0, 23 do
+			local ang = (step / 24) * math.pi * 2
+			local cx = spotPos.X + math.cos(ang) * r
+			local cz = spotPos.Z + math.sin(ang) * r
+			local standPos = RaidSys.ProbeDryGroundAt(cx, cz, rayStartY, waterRefY, rp)
+			if standPos then
+				local blockedMap = CastMapGuard and CastMapGuard.IsBlockedOnMap and CastMapGuard.IsBlockedOnMap({ Position = standPos }, spotPos)
+				if not blockedMap then
+					local flat = Vector3.new(spotPos.X - standPos.X, 0, spotPos.Z - standPos.Z)
+					local lookDir = (flat.Magnitude > 0.1) and flat.Unit or Vector3.new(0, 0, -1)
+					return standPos, lookDir
+				end
+			end
+		end
+	end
+	return nil, nil
+end
+
+function RaidSys.FindBestRaidCastTarget()
+	if not RaidSys.CanCastInRaid() then
+		return nil, nil, "RaidNotReady"
+	end
+	local _, _, hrp = GetCharacterParts()
+	if not hrp then
+		return nil, nil, "NoCharacter"
+	end
+	local slotFolder = RaidSys.GetActiveSlotFolder()
+	if not slotFolder then
+		return nil, nil, "NoSlot"
+	end
+
+	local spots = RaidSys.GetActiveFishSpots(slotFolder, RaidSys.Started)
+	if #spots == 0 then
+		return nil, nil, "RaidNoSpot"
+	end
+
+	local maxShore = (Extra.RaidConfig and Extra.RaidConfig.Fish and Extra.RaidConfig.Fish.ShoreMaxDistance) or 45
+	local maxServer = (FishingConfig and FishingConfig.Cast and FishingConfig.Cast.ServerMaxDistance) or 48
+	local maxDist = math.min(maxShore, maxServer - 2)
+	local snapRadius = (Extra.RaidConfig and Extra.RaidConfig.Fish and Extra.RaidConfig.Fish.SnapRadius) or 25
+
+	local lastFail = "TooFar"
+	for _, item in ipairs(spots) do
+		local spotPos = item.pos
+		if HorizontalDist(hrp.Position, spotPos) <= maxDist then
+			local ok, failReason = IsCastPositionValid(spotPos)
+			if ok then
+				local flat = Vector3.new(spotPos.X - hrp.Position.X, 0, spotPos.Z - hrp.Position.Z)
+				RaidSys.LastCastSpot = item.spot
+				return spotPos, (flat.Magnitude > 0.1 and flat.Unit or hrp.CFrame.LookVector), nil
+			end
+			lastFail = failReason or lastFail
+		else
+			local toSpot = Vector3.new(spotPos.X - hrp.Position.X, 0, spotPos.Z - hrp.Position.Z)
+			if toSpot.Magnitude <= (maxDist + snapRadius - 4) and toSpot.Magnitude > 1 then
+				local dir = toSpot.Unit
+				local candidate = Vector3.new(
+					hrp.Position.X + dir.X * math.min(toSpot.Magnitude, maxDist),
+					spotPos.Y,
+					hrp.Position.Z + dir.Z * math.min(toSpot.Magnitude, maxDist)
+				)
+				if HorizontalDist(candidate, spotPos) <= (snapRadius - 2) then
+					local ok, failReason = IsCastPositionValid(candidate)
+					if ok then
+						RaidSys.LastCastSpot = item.spot
+						return candidate, dir, nil
+					end
+					lastFail = failReason or lastFail
+				end
+			end
+		end
+	end
+	return nil, nil, lastFail
+end
+
+function RaidSys.FlyToNearestRaidSpot()
+	if not State.AutoRaidEnabled or State.IsFlying or State.RaidBusy or State.IsSelling or State.ManualTeleportBusy then
+		return
+	end
+	local slotFolder = RaidSys.GetActiveSlotFolder()
+	if not slotFolder then
+		return
+	end
+	local spots = RaidSys.GetActiveFishSpots(slotFolder, RaidSys.Started)
+	if #spots == 0 then
+		State.StatusText = "Đang chờ điểm câu Raid..."
+		State.NextCastAt = os.clock() + 1.0
+		return
+	end
+
+	State.IsFlying = true
+	SetPhase("Idling", "Đang bay tới bờ đứng câu Raid...")
+	CancelThread("AutoFly")
+	ScheduledThreads["AutoFly"] = task.spawn(function()
+		local chosenStand, chosenLook = nil, nil
+		for _, item in ipairs(spots) do
+			local standPos, lookDir = RaidSys.FindDryShoreNearSpot(item.pos, slotFolder)
+			if standPos then
+				chosenStand, chosenLook = standPos, lookDir
+				break
+			end
+		end
+		if not chosenStand then
+			local safeLand = RaidSys.FindStartNpcInSlot(slotFolder, RaidSys.Started, false)
+			if safeLand then
+				local flat = Vector3.new(spots[1].pos.X - safeLand.X, 0, spots[1].pos.Z - safeLand.Z)
+				chosenStand = safeLand + Vector3.new(0, 3.0, 0)
+				chosenLook = (flat.Magnitude > 0.1) and flat.Unit or Vector3.new(0, 0, -1)
+			end
+		end
+		if not chosenStand then
+			ScheduledThreads["AutoFly"] = nil
+			StopFlying()
+			State.StatusText = "Chưa tìm thấy bờ đất gần cá Raid, thử lại..."
+			State.NextCastAt = os.clock() + 1.0
+			return
+		end
+
+		local ok = FlyToPosition(chosenStand, chosenLook, function()
+			return State.Enabled and State.AutoRaidEnabled and State.IsFlying and not State.RaidBusy and RaidSys.IsInActiveRaid()
+		end)
+		ScheduledThreads["AutoFly"] = nil
+		StopFlying()
+		if ok and State.Enabled and RaidSys.IsInActiveRaid() then
+			if SwimmingController and SwimmingController.SetSwimming then
+				pcall(function()
+					SwimmingController:SetSwimming(false)
+				end)
+			end
+			local settleDeadline = os.clock() + 0.65
+			while os.clock() < settleDeadline do
+				local _, humNow = GetCharacterParts()
+				if humNow and humNow.FloorMaterial ~= Enum.Material.Air then
+					break
+				end
+				task.wait(0.05)
+			end
+			State.StatusText = "Đã đứng vững, chuẩn bị quăng cần Raid..."
+			State.NextCastAt = os.clock() + 0.2
+		end
+	end)
+end
+
+function RaidSys.TryMoveAndFireNpc(targetPos, actionFn, statusLabel)
+	local _, _, hrp = GetCharacterParts()
+	if not hrp or not targetPos then
+		return false
+	end
+	local npcRadius = (Extra.RaidConfig and Extra.RaidConfig.NpcRadius) or 15
+	if HorizontalDist(hrp.Position, targetPos) > (npcRadius - 4) then
+		State.RaidBusy = true
+		RaidSys.SetStatus(statusLabel or "Đang bay tới NPC Raid...")
+		CancelActiveServerSession()
+		StopFlying()
+		local approach = targetPos + Vector3.new(0, 2.5, 5)
+		local look = Vector3.new(targetPos.X - approach.X, 0, targetPos.Z - approach.Z)
+		State.IsFlying = true
+		local arrived = FlyToPosition(approach, (look.Magnitude > 0.1 and look.Unit or nil), function()
+			return State.AutoRaidEnabled and State.RaidBusy and not State.IsSelling and not State.IsCleaningUp
+		end)
+		StopFlying()
+		State.RaidBusy = false
+		if not arrived then
+			return false
+		end
+		task.wait(0.15)
+	end
+	local ok, res = pcall(actionFn)
+	return ok, res
+end
+
+function RaidSys.TryExchangeTicket(playerData)
+	local now = os.clock()
+	if (now - RaidSys.LastExchangeAttemptAt) < 2.0 then
+		return
+	end
+	RaidSys.LastExchangeAttemptAt = now
+
+	local reqIsland = (Extra.RaidConfig and Extra.RaidConfig.RequiredIsland) or "island_snow"
+	if not QuestSys.IsLandedAtIsland(reqIsland) then
+		if State.Phase == "FirstPull" or State.Phase == "Reeling" then
+			RaidSys.SetStatus("Hoàn tất lượt câu trước khi về Snow đổi vé...")
+			return
+		end
+		State.RaidBusy = true
+		RaidSys.SetStatus("Đang bay tới Snow Island để đổi Raid Ticket...")
+		CancelActiveServerSession()
+		StopFlying()
+		QuestSys.EnsureOnIsland(reqIsland, function()
+			return State.AutoRaidEnabled and State.RaidBusy and not State.IsSelling and not State.IsCleaningUp
+		end, function(msg)
+			RaidSys.SetStatus(msg)
+		end)
+		State.RaidBusy = false
+		return
+	end
+
+	local ticketNpcId = (Extra.RaidConfig and Extra.RaidConfig.InteractiveIds and Extra.RaidConfig.InteractiveIds.TicketNpc) or "npc_raid_ticket"
+	local npcAnchor = QuestSys.FindInteractivePartById(ticketNpcId, reqIsland) or QuestSys.FindInteractivePartById(ticketNpcId, nil)
+	if not npcAnchor then
+		RaidSys.SetStatus("Đang tìm NPC Ticket Keeper...")
+		return
+	end
+
+	local ok, res = RaidSys.TryMoveAndFireNpc(npcAnchor.Position, function()
+		return Extra.RaidPackets and Extra.RaidPackets.ExchangeTicket and Extra.RaidPackets.ExchangeTicket:Fire()
+	end, "Đang bay tới Ticket Keeper để đổi vé...")
+	if ok then
+		if res == RaidSys.GetStatusEnum("Ok", 0) then
+			RaidSys.SetStatus("Đổi Raid Ticket thành công!")
+		elseif res == RaidSys.GetStatusEnum("DailyLimit", 5) then
+			RaidSys.SetStatus("Đã hết lượt đổi vé hôm nay!")
+		elseif res == RaidSys.GetStatusEnum("MissingFish", 14) then
+			RaidSys.SetStatus("Thiếu cá Legendary để đổi vé, đang kiểm tra lại...")
+		end
+	end
+end
+
+function RaidSys.FindBestRaidPad()
+	local raidsFolder = workspace:FindFirstChild("Raids")
+	if not raidsFolder then
+		return nil, nil
+	end
+	local waitingPhase = RaidSys.GetPhaseEnum("Waiting", 0)
+	local countingPhase = RaidSys.GetPhaseEnum("Counting", 1)
+	local _, _, hrp = GetCharacterParts()
+	local bestCounting, bestCountingDist = nil, math.huge
+	local bestWaiting, bestWaitingDist = nil, math.huge
+
+	for _, pad in ipairs(raidsFolder:GetChildren()) do
+		local pPhase = pad:GetAttribute("RaidPhase")
+		local padHrp = pad:FindFirstChild("HumanoidRootPart") or pad:FindFirstChildWhichIsA("BasePart")
+		if padHrp and (pPhase == nil or pPhase == waitingPhase or pPhase == countingPhase) then
+			local d = hrp and HorizontalDist(hrp.Position, padHrp.Position) or 0
+			if pPhase == countingPhase and d < bestCountingDist then
+				bestCountingDist = d
+				bestCounting = padHrp
+			elseif d < bestWaitingDist then
+				bestWaitingDist = d
+				bestWaiting = padHrp
+			end
+		end
+	end
+	if bestCounting then
+		return bestCounting, true
+	end
+	return bestWaiting, false
+end
+
+function RaidSys.TryJoinBestPad()
+	local now = os.clock()
+	if (now - RaidSys.LastPadAttemptAt) < 2.2 then
+		return
+	end
+	RaidSys.LastPadAttemptAt = now
+
+	local padHrp = RaidSys.FindBestRaidPad()
+	if not padHrp then
+		local reqIsland = (Extra.RaidConfig and Extra.RaidConfig.RequiredIsland) or "island_snow"
+		if not QuestSys.IsLandedAtIsland(reqIsland) then
+			State.RaidBusy = true
+			RaidSys.SetStatus("Đang bay về Snow Island tìm bệ Raid...")
+			CancelActiveServerSession()
+			StopFlying()
+			QuestSys.EnsureOnIsland(reqIsland, function()
+				return State.AutoRaidEnabled and State.RaidBusy and not State.IsSelling and not State.IsCleaningUp
+			end, function(msg)
+				RaidSys.SetStatus(msg)
+			end)
+			State.RaidBusy = false
+		else
+			RaidSys.SetStatus("Đang chờ bệ Raid trống...")
+		end
+		return
+	end
+
+	local joinRadius = (Extra.RaidConfig and Extra.RaidConfig.PadJoinRadius) or 18
+	local _, _, hrp = GetCharacterParts()
+	if hrp and HorizontalDist(hrp.Position, padHrp.Position) > (joinRadius - 4) then
+		State.RaidBusy = true
+		RaidSys.SetStatus("Đang bay tới bệ Raid...")
+		CancelActiveServerSession()
+		StopFlying()
+		State.IsFlying = true
+		local targetPos = padHrp.Position + Vector3.new(0, 3.0, 0)
+		local arrived = FlyToPosition(targetPos, nil, function()
+			return State.AutoRaidEnabled and State.RaidBusy and not State.IsSelling and not State.IsCleaningUp
+		end)
+		StopFlying()
+		State.RaidBusy = false
+		if not arrived then
+			return
+		end
+		task.wait(0.15)
+	end
+
+	if Extra.RaidPackets and Extra.RaidPackets.JoinPad then
+		local ok, status = pcall(function()
+			return Extra.RaidPackets.JoinPad:Fire()
+		end)
+		if ok then
+			if status == RaidSys.GetStatusEnum("Ok", 0) then
+				RaidSys.SetStatus("Đã vào bệ Raid! Đang chờ đếm ngược...")
+			elseif status == RaidSys.GetStatusEnum("Full", 6) or status == RaidSys.GetStatusEnum("Busy", 7) then
+				RaidSys.SetStatus("Bệ đang bận/đầy, thử bệ khác...")
+			elseif status == RaidSys.GetStatusEnum("NoTicket", 4) then
+				RaidSys.SetStatus("Chưa có Raid Ticket!")
+			elseif status == RaidSys.GetStatusEnum("IslandLocked", 22) then
+				RaidSys.SetStatus("Cần đạt Lv 400 để vào Raid!")
+			end
+		end
+	end
+end
+
+function RaidSys.SetStatus(msg)
+	State.RaidStatus = tostring(msg or "")
+end
+
+function RaidSys.EnsureOnFarmIsland(targetIslId, moveMsg, waitCombatMsg)
+	State.RaidTargetIslandId = targetIslId
+	if QuestSys.IsLandedAtIsland(targetIslId) then
+		return true
+	end
+	if State.Phase == "FirstPull" or State.Phase == "Reeling" then
+		RaidSys.SetStatus(waitCombatMsg)
+		return false
+	end
+	State.RaidBusy = true
+	RaidSys.SetStatus(moveMsg)
+	CancelActiveServerSession()
+	StopFlying()
+	local okMove, errMove = QuestSys.EnsureOnIsland(targetIslId, function()
+		return State.AutoRaidEnabled and State.RaidBusy and not State.IsSelling and not State.IsCleaningUp
+	end, function(msg)
+		RaidSys.SetStatus(msg)
+	end)
+	State.RaidBusy = false
+	if okMove and State.AutoRaidEnabled then
+		StartFlyToNearestSpot(targetIslId)
+	elseif not okMove then
+		RaidSys.SetStatus("Lỗi di chuyển: " .. tostring(errMove))
+	end
+	return false
+end
+
+function RaidSys.RunStep()
+	if not State.AutoRaidEnabled or State.RaidBusy or State.IsSelling or State.ManualTeleportBusy then
+		return
+	end
+	RaidSys.SyncFromController()
+
+	local phase = RaidSys.Phase
+	local awaitReady = RaidSys.GetPhaseEnum("AwaitReady", 3)
+	local running = RaidSys.GetPhaseEnum("Running", 4)
+	local won = RaidSys.GetPhaseEnum("Won", 5)
+	local failed = RaidSys.GetPhaseEnum("Failed", 6)
+
+	if RaidSys.IsInActiveRaid() then
+		State.RaidTargetIslandId = nil
+		local slotFolder = RaidSys.GetActiveSlotFolder()
+		local cfgIslands = (Extra.RaidConfig and Extra.RaidConfig.Islands) or {}
+		local now = os.clock()
+
+		if phase == won then
+			if State.Phase == "Casting" or State.Phase == "Waiting" then
+				CancelActiveServerSession()
+				SetPhase("Idling", "Hoàn tất Raid! Đang nhận thưởng...")
+			end
+			if (now - RaidSys.LastClaimAttemptAt) >= 2.0 then
+				RaidSys.LastClaimAttemptAt = now
+				local claimPos = RaidSys.FindStartNpcInSlot(slotFolder, #cfgIslands, true)
+					or RaidSys.FindStartNpcInSlot(slotFolder, #cfgIslands, false)
+				if claimPos then
+					local ok, status = RaidSys.TryMoveAndFireNpc(claimPos, function()
+						return Extra.RaidPackets and Extra.RaidPackets.Claim and Extra.RaidPackets.Claim:Fire()
+					end, "Đang bay tới Raid Guide nhận thưởng...")
+					if ok and (status == RaidSys.GetStatusEnum("Ok", 0) or status == RaidSys.GetStatusEnum("AlreadyClaimed", 12)) then
+						RaidSys.SetStatus("Đã nhận thưởng Raid! Đang quay về...")
+						return
+					end
+				end
+			end
+			RaidSys.SetStatus("Hoàn thành 6 đảo! Đang nhận thưởng Raid...")
+			return
+		elseif phase == failed then
+			CancelActiveServerSession()
+			RaidSys.SetStatus("Raid đã kết thúc, đang chờ quay về...")
+			return
+		elseif phase == awaitReady or (phase == running and (RaidSys.Started or 0) <= (RaidSys.Done or 0) and (RaidSys.Done or 0) < #cfgIslands) then
+			if State.Phase == "Casting" or State.Phase == "Waiting" then
+				CancelActiveServerSession()
+				SetPhase("Idling", "Đang chuyển đảo Raid...")
+			end
+			local nextIdx = (phase == awaitReady) and 1 or ((RaidSys.Done or 0) + 1)
+			local islName = (cfgIslands[nextIdx] and cfgIslands[nextIdx].name) or tostring(nextIdx)
+			if (now - RaidSys.LastStartNpcAttemptAt) >= 1.8 then
+				RaidSys.LastStartNpcAttemptAt = now
+				local npcPos = RaidSys.FindStartNpcInSlot(slotFolder, nextIdx, false)
+				if npcPos then
+					local ok, status = RaidSys.TryMoveAndFireNpc(npcPos, function()
+						return Extra.RaidPackets and Extra.RaidPackets.StartIsland and Extra.RaidPackets.StartIsland:Fire()
+					end, string.format("Đang mở Đảo %d/%d (%s)...", nextIdx, #cfgIslands, islName))
+					if ok and status == RaidSys.GetStatusEnum("Ok", 0) then
+						RaidSys.SetStatus(string.format("Đã mở Đảo %d/%d: %s", nextIdx, #cfgIslands, islName))
+						return
+					elseif ok and status == RaidSys.GetStatusEnum("NotNear", 3) then
+						-- Indicator streamed NPC in; allow fast retry next tick at the actual NPC anchor
+						RaidSys.LastStartNpcAttemptAt = 0
+					end
+				end
+			end
+			RaidSys.SetStatus(string.format("Chuẩn bị Đảo %d/%d: %s", nextIdx, #cfgIslands, islName))
+			return
+		elseif phase == running and (RaidSys.Started or 0) > (RaidSys.Done or 0) then
+			local curIdx = RaidSys.Started
+			local islName = (cfgIslands[curIdx] and cfgIslands[curIdx].name) or tostring(curIdx)
+			local remTime = math.max(0, (RaidSys.EndsAt or 0) - workspace:GetServerTimeNow())
+			RaidSys.SetStatus(string.format("Đảo %d/%d (%s) • Cá: %d/%d • %s",
+				curIdx, #cfgIslands, islName, RaidSys.FishLeft or 0, RaidSys.FishTotal or 0, RaidSys.FormatClock(remTime)))
+			return
+		end
+	end
+
+	if RaidSys.IsJoiningOrWaitingOnPad() then
+		State.RaidTargetIslandId = nil
+		if State.Phase == "Casting" or State.Phase == "Waiting" then
+			CancelActiveServerSession()
+			SetPhase("Idling", "Đang chờ đếm ngược vào Raid...")
+		end
+		local counting = RaidSys.GetPhaseEnum("Counting", 1)
+		if phase == counting then
+			local rem = math.max(0, (RaidSys.EndsAt or 0) - workspace:GetServerTimeNow())
+			RaidSys.SetStatus(string.format("Đang đứng bệ Raid (Slot %d) • Còn %ds", RaidSys.Slot or 0, math.ceil(rem)))
+		else
+			RaidSys.SetStatus("Đang tải bản đồ Raid...")
+		end
+		return
+	end
+
+	local okFetch, playerData = pcall(function()
+		return PlayerDataV2Controller and PlayerDataV2Controller:Fetch(LocalPlayer)
+	end)
+	if not okFetch or type(playerData) ~= "table" then
+		RaidSys.SetStatus("Đang tải dữ liệu người chơi...")
+		return
+	end
+
+	local reqIsland = (Extra.RaidConfig and Extra.RaidConfig.RequiredIsland) or "island_snow"
+	local reqLv = (Extra.ProgressionConfig and Extra.ProgressionConfig.Islands and Extra.ProgressionConfig.Islands[reqIsland] and Extra.ProgressionConfig.Islands[reqIsland].requiredLevel) or 400
+	local curLv = GetPlayerNumericLevel(playerData)
+	if curLv < reqLv then
+		local highest = QuestSys.GetHighestUnlockedAndNextIsland(playerData)
+		local farmId = highest and highest.id or "island_starter"
+		local farmName = BossSys.GetIslandDisplayName(farmId)
+		if RaidSys.EnsureOnFarmIsland(
+			farmId,
+			string.format("Cần Lv %d để Raid (đang Lv %d) • Đang tới %s...", reqLv, curLv, farmName),
+			string.format("Cần Lv %d để Raid (đang Lv %d) • Hoàn tất lượt câu...", reqLv, curLv)
+		) then
+			RaidSys.SetStatus(string.format("Cần Lv %d để Raid (đang Lv %d) • Farm cấp tại %s", reqLv, curLv, farmName))
+		end
+		return
+	end
+
+	local tickets = RaidSys.GetTicketCount(playerData)
+	if tickets >= 1 then
+		State.RaidTargetIslandId = nil
+		if State.Phase == "FirstPull" or State.Phase == "Reeling" then
+			RaidSys.SetStatus(string.format("Có %d vé • Hoàn tất lượt câu rồi vào Raid...", tickets))
+			return
+		end
+		RaidSys.TryJoinBestPad()
+		return
+	end
+
+	local exchangeLeft, resetRem = RaidSys.GetExchangeLeft(playerData)
+	if exchangeLeft <= 0 then
+		State.RaidTargetIslandId = nil
+		local clockStr = resetRem and RaidSys.FormatClock(resetRem) or "--:--"
+		RaidSys.SetStatus("Hết vé & hết lượt đổi hôm nay (reset sau " .. clockStr .. ")")
+		return
+	end
+
+	local missingIslId = RaidSys.FindMissingExchangeIsland(playerData)
+	if not missingIslId then
+		State.RaidTargetIslandId = nil
+		RaidSys.TryExchangeTicket(playerData)
+		return
+	end
+
+	local islDisplay = BossSys.GetIslandDisplayName(missingIslId)
+	if RaidSys.EnsureOnFarmIsland(
+		missingIslId,
+		"Hết vé • Đang tới " .. islDisplay .. " câu cá Legendary...",
+		"Hết vé • Hoàn tất lượt câu trước khi đi câu Legendary ở " .. islDisplay
+	) then
+		RaidSys.SetStatus("Hết vé • Đang câu Legendary tại " .. islDisplay .. " (đổi Raid Ticket)")
+	end
+end
+
+function RaidSys.SetEnabled(enabled)
+	enabled = enabled == true
+	if State.AutoRaidEnabled == enabled then
+		return
+	end
+	if enabled and State.AutoIslandQuestEnabled then
+		if QuestSys.Toggle and QuestSys.Toggle:Get() ~= false then
+			QuestSys.Toggle:Set(false)
+		else
+			QuestSys.SetAutoIslandQuestEnabled(false)
+		end
+	end
+	if enabled and State.AutoUnlockIslandQuestEnabled then
+		if UnlockQuestSys.Toggle and UnlockQuestSys.Toggle:Get() ~= false then
+			UnlockQuestSys.Toggle:Set(false)
+		else
+			UnlockQuestSys.SetEnabled(false)
+		end
+	end
+	if enabled and State.AutoBossEnabled then
+		if BossSys.Toggle and BossSys.Toggle:Get() ~= false then
+			BossSys.Toggle:Set(false)
+		else
+			BossSys.SetEnabled(false)
+		end
+	end
+
+	State.AutoRaidEnabled = enabled
+	CancelThread("AutoRaid")
+	State.RaidBusy = false
+
+	if enabled then
+		StopFlying()
+		table.clear(RaidSys.SpotCooldowns)
+		RaidSys.LastCastSpot = nil
+		RaidSys.SyncFromController()
+		RaidSys.SetStatus("Đang kiểm tra điều kiện & vé Raid...")
+		if not State.Enabled then
+			State.RaidStartedAutoFishing = true
+			SetAutoFishingAndSkillEnabled(true)
+		else
+			State.RaidStartedAutoFishing = false
+		end
+
+		ScheduledThreads["AutoRaid"] = task.spawn(function()
+			while State.AutoRaidEnabled do
+				if not State.IsSelling then
+					pcall(RaidSys.RunStep)
+				end
+				task.wait(0.75)
+			end
+			ScheduledThreads["AutoRaid"] = nil
+		end)
+	else
+		State.RaidTargetIslandId = nil
+		RaidSys.LastCastSpot = nil
+		RaidSys.SetStatus("Tắt")
+		if State.RaidStartedAutoFishing and State.Enabled then
+			State.RaidStartedAutoFishing = false
+			SetAutoFishingAndSkillEnabled(false, "Đã tắt Auto Raid")
+		else
+			State.RaidStartedAutoFishing = false
 		end
 	end
 end
@@ -7253,9 +8267,21 @@ local function PerformAutoCast()
 		end
 	end
 
+	local inRaidNow = RaidSys and RaidSys.IsInActiveRaid and RaidSys.IsInActiveRaid() or false
+	if State.AutoRaidEnabled and RaidSys and RaidSys.IsJoiningOrWaitingOnPad and RaidSys.IsJoiningOrWaitingOnPad() then
+		State.StatusText = State.RaidStatus or "Đang chờ đếm ngược vào Raid..."
+		State.NextCastAt = now + 0.5
+		return
+	end
+	if inRaidNow and RaidSys and RaidSys.CanCastInRaid and not RaidSys.CanCastInRaid() then
+		State.StatusText = State.RaidStatus or "Đang chuẩn bị ải Raid..."
+		State.NextCastAt = now + 0.4
+		return
+	end
+
 	local playerData = PlayerDataV2Controller and PlayerDataV2Controller:Fetch(LocalPlayer) or nil
 	local bagState = (playerData and FishStorageRules and FishStorageRules.GetState) and FishStorageRules.GetState(playerData) or nil
-	if bagState and bagState.isFull then
+	if not inRaidNow and bagState and bagState.isFull then
 		State.NextCastAt = os.clock() + 2.0
 		if State.AutoSellEnabled then
 			if not State.IsSelling then
@@ -7319,18 +8345,34 @@ local function PerformAutoCast()
 		end
 	end
 
-	if (SwimmingController and SwimmingController:IsSwimming()) or hum.SeatPart ~= nil or hum.Sit then
+	local humState = hum:GetState()
+	local isSwimmingState = (SwimmingController and SwimmingController:IsSwimming()) or (humState == Enum.HumanoidStateType.Swimming)
+	if isSwimmingState or hum.SeatPart ~= nil or hum.Sit then
 		if hum.Sit then
 			hum.Sit = false
 		end
-		StartFlyToNearestSpot(activeQuestIslandId)
+		if inRaidNow and RaidSys and RaidSys.FlyToNearestRaidSpot then
+			RaidSys.FlyToNearestRaidSpot()
+		else
+			StartFlyToNearestSpot(activeQuestIslandId)
+		end
+		return
+	end
+
+	if hum.FloorMaterial == Enum.Material.Air or humState == Enum.HumanoidStateType.Freefall or humState == Enum.HumanoidStateType.Jumping then
+		State.StatusText = "Đang chờ đứng vững mới câu..."
+		State.NextCastAt = now + 0.25
 		return
 	end
 
 	local chosenTarget, chosenDir, lastFailReason = FindBestCastAtCurrentSpot()
 	if not chosenTarget then
 		State.StatusText = "Chưa đúng điểm câu (" .. tostring(lastFailReason or "đang di chuyển") .. "), đang bay..."
-		StartFlyToNearestSpot(activeQuestIslandId)
+		if inRaidNow and RaidSys and RaidSys.FlyToNearestRaidSpot then
+			RaidSys.FlyToNearestRaidSpot()
+		else
+			StartFlyToNearestSpot(activeQuestIslandId)
+		end
 		return
 	end
 
@@ -7641,9 +8683,25 @@ local function SetupPacketHooks()
 			else
 				MarkCastCooldown(0.85)
 			end
+			if reasonStr == "RaidSpotTaken" or reasonStr == "RaidNoSpot" then
+				if RaidSys and RaidSys.LastCastSpot then
+					RaidSys.SpotCooldowns[RaidSys.LastCastSpot] = os.clock() + 8.0
+					RaidSys.LastCastSpot = nil
+				end
+				MarkCastCooldown(0.85)
+				if RaidSys and RaidSys.IsInActiveRaid and RaidSys.IsInActiveRaid() then
+					State.ConsecutiveCastResets = 0
+					RaidSys.FlyToNearestRaidSpot()
+					return
+				end
+			end
 			if State.ConsecutiveCastResets >= 2 and (reasonStr == "InvalidTarget" or reasonStr == "TooFar" or reasonStr == "NotInRegion" or reasonStr == "RegionNotFishable" or reasonStr == "MapBlocked" or reasonStr == "Swimming" or reasonStr == "Seated") then
 				State.ConsecutiveCastResets = 0
-				StartFlyToNearestSpot(QuestSys.GetActiveQuestTargetIslandId())
+				if RaidSys and RaidSys.IsInActiveRaid and RaidSys.IsInActiveRaid() then
+					RaidSys.FlyToNearestRaidSpot()
+				else
+					StartFlyToNearestSpot(QuestSys.GetActiveQuestTargetIslandId())
+				end
 			end
 		end))
 	end
@@ -7694,6 +8752,23 @@ local function SetupPacketHooks()
 		TrackConnection(Extra.EventController.ActiveEventsChanged:Connect(function(evMap)
 			if type(evMap) == "table" then
 				BossSys.CachedActiveEvents = evMap
+			end
+		end))
+	end
+
+	if Extra.RaidPackets and Extra.RaidPackets.State then
+		TrackConnection(Extra.RaidPackets.State.OnClientEvent:Connect(function(pPhase, pStarted, pDone, pEndsAt, pSlot, pFishLeft, pFishTotal)
+			local prevStarted = RaidSys.Started
+			RaidSys.Phase = pPhase or 0
+			RaidSys.Started = pStarted or 0
+			RaidSys.Done = pDone or 0
+			RaidSys.EndsAt = pEndsAt or 0
+			RaidSys.Slot = pSlot or 0
+			RaidSys.FishLeft = pFishLeft or 0
+			RaidSys.FishTotal = pFishTotal or 0
+			if RaidSys.Started ~= prevStarted then
+				table.clear(RaidSys.SpotCooldowns)
+				RaidSys.LastCastSpot = nil
 			end
 		end))
 	end
@@ -8082,7 +9157,9 @@ local function StartMainLoop()
 			TryAutoAllocateStats()
 		end
 
-		if State.AutoSellEnabled and not State.IsSelling and not QuestSys.IsAnyQuestBusy() and not State.ManualTeleportBusy and now >= State.NextSellCheckAt then
+		local inRaidForSell = (RaidSys and RaidSys.IsInActiveRaid and RaidSys.IsInActiveRaid())
+			or (State.AutoRaidEnabled and RaidSys and RaidSys.IsJoiningOrWaitingOnPad and RaidSys.IsJoiningOrWaitingOnPad())
+		if State.AutoSellEnabled and not inRaidForSell and not State.IsSelling and not QuestSys.IsAnyQuestBusy() and not State.ManualTeleportBusy and now >= State.NextSellCheckAt then
 			State.NextSellCheckAt = now + 1.2
 			if not State.Enabled then
 				StartAutoSellRoutine(false)
@@ -9853,6 +10930,22 @@ BossSys.Toggle = Tabs.Main:Toggle({
 	end
 })
 
+Tabs.Main:Section({ Name = "Auto Raid" })
+
+RaidSys.Toggle = Tabs.Main:Toggle({
+	Name = "Auto Raid",
+	Default = false,
+	Flag = "auto_raid",
+	Callback = function(v)
+		RaidSys.SetEnabled(v)
+	end
+})
+
+RaidSys.StatusLabel = Tabs.Main:Label({
+	Text = State.RaidStatus,
+	RichText = true,
+})
+
 Tabs.Main:Section({ Name = "Sell Fish" })
 
 Tabs.AutoSellToggle = Tabs.Main:Toggle({
@@ -10153,7 +11246,15 @@ table.insert(OnToggleChangedCallbacks, function(isOn, reason)
 			BossSys.SetEnabled(false)
 		end
 	end
-	if not isOn and reason and reason ~= "Đã tắt" and reason ~= "Disabled" and reason ~= "Đã tắt Auto Island Quests" and reason ~= "Đã tắt Auto Unlock Island Quests" and reason ~= "Đã tắt Auto Boss" then
+	if not isOn and State.AutoRaidEnabled and reason ~= "Đã tắt Auto Raid" then
+		State.RaidStartedAutoFishing = false
+		if RaidSys.Toggle and RaidSys.Toggle:Get() ~= false then
+			RaidSys.Toggle:Set(false)
+		else
+			RaidSys.SetEnabled(false)
+		end
+	end
+	if not isOn and reason and reason ~= "Đã tắt" and reason ~= "Disabled" and reason ~= "Đã tắt Auto Island Quests" and reason ~= "Đã tắt Auto Unlock Island Quests" and reason ~= "Đã tắt Auto Boss" and reason ~= "Đã tắt Auto Raid" then
 		pcall(function()
 			W:Notify({ Title = "Auto Fishing", Text = reason, Error = true, Time = 3.5 })
 		end)
@@ -10222,6 +11323,11 @@ task.spawn(function()
 			if UnlockQuestSys.StatusLabel.Row then
 				UnlockQuestSys.StatusLabel.Row.Visible = (State.UnlockQuestDisplayText ~= "")
 			end
+		end
+
+		if State.RaidStatus ~= RaidSys.LastRendered and RaidSys.StatusLabel then
+			RaidSys.LastRendered = State.RaidStatus
+			RaidSys.StatusLabel:Set(State.RaidStatus)
 		end
 
 		Nametag.Attach()
@@ -10329,6 +11435,7 @@ _G.BakhiFishingCleanup = function()
 	QuestSys.SetAutoIslandQuestEnabled(false)
 	UnlockQuestSys.SetEnabled(false)
 	BossSys.SetEnabled(false)
+	RaidSys.SetEnabled(false)
 	ShopSys.StopAll()
 	StopSelling()
 	StopFlying()
@@ -10356,6 +11463,7 @@ _G.BakhiHub_AutoFishing = {
 	SetAutoIslandQuestEnabled = QuestSys.SetAutoIslandQuestEnabled,
 	SetAutoUnlockIslandQuestEnabled = UnlockQuestSys.SetEnabled,
 	SetAutoBossEnabled = BossSys.SetEnabled,
+	SetAutoRaidEnabled = RaidSys.SetEnabled,
 	IsEnabled = function()
 		return State.Enabled
 	end,
