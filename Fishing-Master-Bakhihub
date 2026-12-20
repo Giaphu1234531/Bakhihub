@@ -1739,6 +1739,7 @@ local TweenService = SafeService("TweenService")
 local GuiService = SafeService("GuiService")
 local HttpService = SafeService("HttpService")
 local CollectionService = SafeService("CollectionService")
+local TeleportService = SafeService("TeleportService")
 local okVirtualUser, VirtualUser = pcall(SafeService, "VirtualUser")
 if not okVirtualUser then
 	VirtualUser = nil
@@ -1877,7 +1878,13 @@ local Extra = {
 	SpawnPackets = SafeRequirePath("Data", "Packets", "SpawnPackets"),
 	SpawnEnums = SafeRequirePath("Data", "Enums", "SpawnEnums"),
 	UnitPackets = SafeRequirePath("Data", "Packets", "UnitPackets"),
+	UnitGachaPackets = SafeRequirePath("Data", "Packets", "UnitGachaPackets"),
+	UnitGachaConfig = SafeRequirePath("Data", "Config", "UnitGachaConfig"),
+	UnitConfig = SafeRequirePath("Shared", "Units", "UnitConfig"),
 	UnitCore = SafeRequirePath("Shared", "Units", "UnitCore"),
+	UnitGachaController = SafeRequire(FindPath(ControllersFolder, "UnitGachaController")),
+	UnitSkillGachaController = SafeRequire(FindPath(ControllersFolder, "UnitSkillGachaController")),
+	skillChannel = SafeRequirePath("Utils", "skillChannel"),
 	EventController = SafeRequire(FindPath(ControllersFolder, "EventController")),
 	BossSpawnerFX = SafeRequirePath("Shared", "Lib", "BossSpawnerFX"),
 	BossRegionPackets = SafeRequirePath("Data", "Packets", "BossRegionPackets"),
@@ -1971,6 +1978,7 @@ local RaidSys = {
 }
 
 local ShopSys = {
+	Window = nil,
 	TabShop = nil,
 	RodDropdown = nil,
 	RodOptions = {},
@@ -1979,18 +1987,41 @@ local ShopSys = {
 	SelectedRodId = nil,
 	SelectedRodLabel = nil,
 	SkillMode = "x1",
-	OceanMode = "x1",
-	DragonMode = "x1",
+	ChestMode = "x1",
+	UnitMode = "x1",
 	AutoBuyRodEnabled = false,
 	SkillMasterEnabled = false,
 	OceanChestEnabled = false,
 	DragonChestEnabled = false,
-	Tokens = { rod = 0, skill = 0, ocean = 0, dragon = 0 },
-	Lines = { rod = "Tắt", skill = "Tắt", ocean = "Tắt", dragon = "Tắt" },
+	SummonUnitEnabled = false,
+	RerollSkillEnabled = false,
+	Tokens = { rod = 0, skill = 0, ocean = 0, dragon = 0, unit = 0, reroll = 0 },
+	Lines = { rod = "Tắt", skill = "Tắt", ocean = "Tắt", dragon = "Tắt", unit = "Tắt", reroll = "Tắt" },
+	AutoStopReason = { unit = nil, reroll = nil },
 	PurchaseCooldownSec = 5.0,
-	NextActionAt = { skill = 0, ocean = 0, dragon = 0 },
-	RequestInFlight = { skill = false, ocean = false, dragon = false },
+	UnitSummonCooldownSec = 0.65,
+	RerollFastCooldownSec = 0.75,
+	RerollNoTargetCooldownSec = 7.0,
+	NextActionAt = { skill = 0, ocean = 0, dragon = 0, unit = 0, reroll = 0 },
+	RequestInFlight = { skill = false, ocean = false, dragon = false, unit = false, reroll = false },
 	SkillRequestId = (os.time() % 100000) * 1000,
+	UnitRequestId = ((os.time() + 17) % 100000) * 1000,
+	SummonUnitToggle = nil,
+	RerollUnitDropdown = nil,
+	RerollSkillDropdown = nil,
+	RerollSkillToggle = nil,
+	RerollSkillStatusLabel = nil,
+	RerollUnitOptions = {},
+	RerollUnitLabelToUid = {},
+	RerollUnitUidToLabel = {},
+	SelectedRerollUnitUid = nil,
+	RerollSkillOptions = {},
+	RerollSkillLabelToId = {},
+	TargetRerollSkills = {},
+	PredictedUnitSkill = {},
+	LastUnitSignature = nil,
+	LastSkillPoolKey = nil,
+	LastRenderedRerollSkillStatus = nil,
 }
 
 local RarityColors = {
@@ -2270,9 +2301,10 @@ local function SetPhase(newPhase, statusMsg)
 	end
 end
 
-local function MarkCastCooldown(delaySec)
+local function MarkCastCooldown(delaySec, allowShort)
 	local minDelay = (FishingConfig and FishingConfig.General and FishingConfig.General.CastCancelDelay) or 0.5
-	local waitSec = math.max(minDelay + 0.08, delaySec or 0)
+	local floorDelay = allowShort and 0.03 or (minDelay + 0.08)
+	local waitSec = math.max(floorDelay, delaySec or 0)
 	local target = os.clock() + waitSec
 	if target > State.CastCooldownUntil then
 		State.CastCooldownUntil = target
@@ -3707,7 +3739,7 @@ local function TryUseBestRodSkill()
 	local bestSkill = nil
 	local bestScore = -1
 
-	for i = 1, maxSlots do
+	for i = 1, math.min(maxSlots, 4) do
 		local slotName = "Slot" .. tostring(i)
 		local unlockLv = rodCfg.slotUnlockLevels and rodCfg.slotUnlockLevels[i]
 		if unlockLv ~= nil and masteryLevel >= unlockLv then
@@ -3717,10 +3749,11 @@ local function TryUseBestRodSkill()
 					local skill = Catalog.Skill.GetById(skillId)
 					if skill then
 						local score = EvaluateSkillScore(skill, bookSlots)
-						if score > bestScore then
+						if score > 0 then
 							bestScore = score
 							bestSlot = slotName
 							bestSkill = skill
+							break
 						end
 					end
 				end
@@ -8199,9 +8232,602 @@ function ShopSys.StartLoop(key, enabledField, stepFn)
 			if not ShopSys[enabledField] or ShopSys.Tokens[key] ~= token or State.IsCleaningUp then
 				break
 			end
-			task.wait(math.max(0.2, okStep and tonumber(waitSec) or ShopSys.PurchaseCooldownSec))
+			task.wait(math.max(0.03, okStep and tonumber(waitSec) or ShopSys.PurchaseCooldownSec))
 		end
 	end)
+end
+
+local SHOP_RARITY_RANK = {
+	Common = 1,
+	Uncommon = 2,
+	Rare = 3,
+	Epic = 4,
+	Legendary = 5,
+	Mythical = 6,
+	Divine = 7,
+	Boss = 8,
+}
+
+function ShopSys.Notify(title, msg, isErr, duration)
+	local win = ShopSys.Window
+	if win and win.Notify then
+		pcall(function()
+			win:Notify({
+				Title = tostring(title or "Shop"),
+				Text = tostring(msg or ""),
+				Error = isErr == true,
+				Time = duration or 3.2,
+			})
+		end)
+	end
+end
+
+function ShopSys.GetUnitDisplayName(unitId)
+	if type(unitId) ~= "string" or unitId == "" then
+		return "--"
+	end
+	if Catalog and Catalog.Unit and Catalog.Unit.GetById then
+		local u = Catalog.Unit.GetById(unitId)
+		if u and u.name then
+			return tostring(u.name)
+		end
+	end
+	return tostring(unitId)
+end
+
+function ShopSys.GetSkillDisplayName(skillId)
+	if type(skillId) ~= "string" or skillId == "" then
+		return "Empty"
+	end
+	if Catalog and Catalog.Skill and Catalog.Skill.GetById then
+		local sk = Catalog.Skill.GetById(skillId)
+		if sk and sk.name then
+			return tostring(sk.name)
+		end
+	end
+	return tostring(skillId)
+end
+
+function ShopSys.GetSkillDisplayWithRarity(skillId)
+	if type(skillId) ~= "string" or skillId == "" then
+		return "Empty"
+	end
+	if Catalog and Catalog.Skill and Catalog.Skill.GetById then
+		local sk = Catalog.Skill.GetById(skillId)
+		if sk then
+			return string.format("%s [%s]", tostring(sk.name or skillId), tostring(sk.rarity or "Common"))
+		end
+	end
+	return tostring(skillId)
+end
+
+function ShopSys.IsFishingBusy()
+	if State.Phase == "Casting" or State.Phase == "Waiting" or State.Phase == "FirstPull" or State.Phase == "Reeling" then
+		return true
+	end
+	if LocalPlayer and LocalPlayer:GetAttribute("IsFishing") == true then
+		return true
+	end
+	if FishingController and type(FishingController.GetState) == "function" then
+		local okSt, st = pcall(function()
+			return FishingController:GetState()
+		end)
+		if okSt and type(st) == "string" and st ~= "" and st ~= "Idling" then
+			return true
+		end
+	end
+	return false
+end
+
+function ShopSys.GetUnitCurrentSkillId(pData, uid)
+	if type(uid) ~= "string" or uid == "" then
+		return nil
+	end
+	local unitsTbl = type(pData) == "table" and type(pData.Units) == "table" and pData.Units or nil
+	local owned = unitsTbl and type(unitsTbl.Owned) == "table" and unitsTbl.Owned or nil
+	local rec = owned and owned[uid] or nil
+	local actual = rec and rec.SkillBookId or nil
+	local pred = ShopSys.PredictedUnitSkill[uid]
+	if pred then
+		if actual == pred.skillId or (os.clock() - (pred.at or 0)) > 3.0 then
+			ShopSys.PredictedUnitSkill[uid] = nil
+		else
+			return pred.skillId
+		end
+	end
+	return actual
+end
+
+function ShopSys.BuildSkillPoolForUnit(unitId)
+	local skillIds = nil
+	if type(unitId) == "string" and unitId ~= "" and Extra.UnitCore and Extra.UnitCore.GetSkillPool then
+		local okPool, pool = pcall(Extra.UnitCore.GetSkillPool, unitId)
+		if okPool and type(pool) == "table" and #pool > 0 then
+			skillIds = pool
+		end
+	end
+
+	local skills = {}
+	if skillIds then
+		for _, sid in ipairs(skillIds) do
+			local sk = Catalog and Catalog.Skill and Catalog.Skill.GetById and Catalog.Skill.GetById(sid)
+			if sk then
+				table.insert(skills, sk)
+			end
+		end
+	elseif Catalog and Catalog.Skill and Catalog.Skill.GetAll then
+		local unitCfg = (type(unitId) == "string" and unitId ~= "" and Catalog.Unit and Catalog.Unit.GetById)
+			and Catalog.Unit.GetById(unitId) or nil
+		local odds = Extra.UnitConfig and Extra.UnitConfig.SkillGacha and Extra.UnitConfig.SkillGacha.RarityOdds or nil
+		for _, sk in pairs(Catalog.Skill.GetAll()) do
+			local allowed = (not Extra.skillChannel or not Extra.skillChannel.AllowedIn or Extra.skillChannel.AllowedIn(sk, "UnitGacha"))
+			local hasOdd = (not odds) or ((odds[sk.rarity] or 0) > 0)
+			if allowed and hasOdd then
+				if unitCfg then
+					local inGroup = type(unitCfg.skillGroups) == "table" and table.find(unitCfg.skillGroups, sk.group) ~= nil
+					local inIds = type(unitCfg.skillIds) == "table" and table.find(unitCfg.skillIds, sk.id) ~= nil
+					if inGroup or inIds then
+						table.insert(skills, sk)
+					end
+				else
+					table.insert(skills, sk)
+				end
+			end
+		end
+	end
+
+	table.sort(skills, function(a, b)
+		local ra = SHOP_RARITY_RANK[a.rarity or "Common"] or 0
+		local rb = SHOP_RARITY_RANK[b.rarity or "Common"] or 0
+		if ra ~= rb then
+			return ra > rb
+		end
+		local oa = tonumber(a.releaseOrder) or 0
+		local ob = tonumber(b.releaseOrder) or 0
+		if oa ~= ob then
+			return oa > ob
+		end
+		return tostring(a.name or a.id) < tostring(b.name or b.id)
+	end)
+
+	local options = {}
+	local labelToId = {}
+	for _, sk in ipairs(skills) do
+		local label = string.format("[%s] %s", tostring(sk.rarity or "Common"), tostring(sk.name or sk.id))
+		if labelToId[label] ~= nil then
+			label = label .. " (" .. tostring(sk.id) .. ")"
+		end
+		table.insert(options, label)
+		labelToId[label] = sk.id
+	end
+	return options, labelToId
+end
+
+function ShopSys.RefreshRerollSkillOptions(pData, force)
+	local unitsTbl = type(pData) == "table" and type(pData.Units) == "table" and pData.Units or nil
+	local owned = unitsTbl and type(unitsTbl.Owned) == "table" and unitsTbl.Owned or nil
+	local uid = ShopSys.SelectedRerollUnitUid
+	local rec = (uid and owned) and owned[uid] or nil
+	local unitId = rec and rec.UnitId or nil
+	local poolKey = tostring(unitId or "__all__")
+
+	if not force and ShopSys.LastSkillPoolKey == poolKey then
+		return
+	end
+	ShopSys.LastSkillPoolKey = poolKey
+
+	local options, labelToId = ShopSys.BuildSkillPoolForUnit(unitId)
+	ShopSys.RerollSkillOptions = options
+	ShopSys.RerollSkillLabelToId = labelToId
+
+	if ShopSys.RerollSkillDropdown and ShopSys.RerollSkillDropdown.Refresh then
+		ShopSys.RerollSkillDropdown:Refresh(options)
+	end
+end
+
+function ShopSys.RefreshRerollUnitOptions(pData)
+	pData = pData or ShopSys.FetchPlayerData()
+	local unitsTbl = type(pData) == "table" and type(pData.Units) == "table" and pData.Units or nil
+	local owned = unitsTbl and type(unitsTbl.Owned) == "table" and unitsTbl.Owned or nil
+	local equippedArr = unitsTbl and type(unitsTbl.Equipped) == "table" and unitsTbl.Equipped or {}
+
+	local equippedPos = {}
+	for idx, eUid in ipairs(equippedArr) do
+		if type(eUid) == "string" then
+			equippedPos[eUid] = idx
+		end
+	end
+
+	local entries = {}
+	if type(owned) == "table" then
+		for uid, rec in pairs(owned) do
+			if type(uid) == "string" and type(rec) == "table" then
+				local unitName = ShopSys.GetUnitDisplayName(rec.UnitId)
+				local rarity = tostring(rec.Rarity or "Common")
+				table.insert(entries, {
+					uid = uid,
+					unitId = rec.UnitId,
+					unitName = unitName,
+					rarity = rarity,
+					rarityRank = SHOP_RARITY_RANK[rarity] or 0,
+					age = tonumber(rec.Age) or 1,
+					eqOrder = equippedPos[uid] or 999,
+				})
+			end
+		end
+	end
+
+	table.sort(entries, function(a, b)
+		if a.eqOrder ~= b.eqOrder then
+			return a.eqOrder < b.eqOrder
+		end
+		if a.rarityRank ~= b.rarityRank then
+			return a.rarityRank > b.rarityRank
+		end
+		if a.age ~= b.age then
+			return a.age > b.age
+		end
+		if a.unitName ~= b.unitName then
+			return a.unitName < b.unitName
+		end
+		return a.uid < b.uid
+	end)
+
+	local options = {}
+	local labelToUid = {}
+	local uidToLabel = {}
+	for _, entry in ipairs(entries) do
+		local shortUid = string.sub(entry.uid, -4)
+		local label = string.format("%s [%s] #%s", entry.unitName, entry.rarity, shortUid)
+		if labelToUid[label] ~= nil then
+			label = string.format("%s [%s] #%s", entry.unitName, entry.rarity, entry.uid)
+		end
+		table.insert(options, label)
+		labelToUid[label] = entry.uid
+		uidToLabel[entry.uid] = label
+	end
+
+	local sig = table.concat(options, "\n")
+	if sig ~= ShopSys.LastUnitSignature then
+		ShopSys.LastUnitSignature = sig
+		ShopSys.RerollUnitOptions = options
+		ShopSys.RerollUnitLabelToUid = labelToUid
+		ShopSys.RerollUnitUidToLabel = uidToLabel
+
+		if not ShopSys.SelectedRerollUnitUid or not uidToLabel[ShopSys.SelectedRerollUnitUid] then
+			ShopSys.SelectedRerollUnitUid = options[1] and labelToUid[options[1]] or nil
+		end
+
+		local desiredUid = ShopSys.SelectedRerollUnitUid
+		if ShopSys.RerollUnitDropdown and ShopSys.RerollUnitDropdown.Refresh then
+			ShopSys.RerollUnitDropdown:Refresh(options)
+			local targetLabel = desiredUid and uidToLabel[desiredUid] or nil
+			if targetLabel and ShopSys.RerollUnitDropdown:Get() ~= targetLabel then
+				pcall(ShopSys.RerollUnitDropdown.Set, ShopSys.RerollUnitDropdown, targetLabel)
+			end
+		end
+	end
+
+	ShopSys.RefreshRerollSkillOptions(pData, false)
+end
+
+function ShopSys.StopSummonUnitToggle(reasonLine)
+	ShopSys.AutoStopReason.unit = reasonLine
+	if ShopSys.SummonUnitToggle and ShopSys.SummonUnitToggle.Set and ShopSys.SummonUnitToggle:Get() ~= false then
+		ShopSys.SummonUnitToggle:Set(false)
+	else
+		ShopSys.SetSummonUnitEnabled(false)
+	end
+end
+
+function ShopSys.StopRerollSkillToggle(reasonLine)
+	ShopSys.AutoStopReason.reroll = reasonLine
+	if ShopSys.RerollSkillToggle and ShopSys.RerollSkillToggle.Set and ShopSys.RerollSkillToggle:Get() ~= false then
+		ShopSys.RerollSkillToggle:Set(false)
+	else
+		ShopSys.SetRerollSkillEnabled(false)
+	end
+end
+
+function ShopSys.CheckTargetSkillHitAndStop(pData)
+	pData = pData or ShopSys.FetchPlayerData()
+	local uid = ShopSys.SelectedRerollUnitUid
+	if not uid or type(pData) ~= "table" then
+		return false
+	end
+	local curSkillId = ShopSys.GetUnitCurrentSkillId(pData, uid)
+	if type(curSkillId) == "string" and ShopSys.TargetRerollSkills[curSkillId] then
+		local skName = ShopSys.GetSkillDisplayWithRarity(curSkillId)
+		local msg = "Đã có skill mục tiêu: " .. skName
+		ShopSys.StopRerollSkillToggle(msg)
+		ShopSys.Notify("Roll Skill", "Unit đã có skill đã chọn (" .. skName .. ") — Tự ngừng, không quay!", false, 4)
+		return true
+	end
+	return false
+end
+
+function ShopSys.StepSummonUnit()
+	if not Extra.UnitGachaPackets or not Extra.UnitGachaPackets.Pull then
+		ShopSys.StopSummonUnitToggle("Thiếu UnitGachaPackets")
+		return 0
+	end
+
+	local count = ShopSys.ParseModeCount(ShopSys.UnitMode)
+	if Extra.UnitGachaConfig and Extra.UnitGachaConfig.IsValidCount and not Extra.UnitGachaConfig.IsValidCount(count) then
+		return 1.5
+	end
+
+	local now = os.clock()
+	local remWait = (ShopSys.NextActionAt.unit or 0) - now
+	if remWait > 0 then
+		return math.max(0.2, remWait)
+	end
+	if ShopSys.RequestInFlight.unit then
+		return 0.4
+	end
+
+	if ShopSys.IsFishingBusy() then
+		ShopSys.Lines.unit = "Đang câu cá, chờ xong lượt..."
+		return 1.0
+	end
+
+	local pData = ShopSys.FetchPlayerData()
+	if not pData then
+		return 1.2
+	end
+
+	local ug = type(pData.UnitGacha) == "table" and pData.UnitGacha or nil
+	local creditsAvail = (ug and tonumber(ug.Credits)) or 0
+	local coinCost = nil
+	local storageAvail = nil
+
+	if Extra.UnitGachaPackets.GetQuote then
+		local okQ, quote = pcall(function()
+			return Extra.UnitGachaPackets.GetQuote:Fire(count)
+		end)
+		if okQ and type(quote) == "table" and quote.ok then
+			coinCost = (creditsAvail >= count) and 0 or (tonumber(quote.coin_cost) or 0)
+			storageAvail = tonumber(quote.storage_available)
+		else
+			ShopSys.NextActionAt.unit = os.clock() + 1.5
+			return 1.5
+		end
+	else
+		local ownedTbl = type(pData.Units) == "table" and type(pData.Units.Owned) == "table" and pData.Units.Owned or {}
+		local ownedCount = 0
+		for _ in pairs(ownedTbl) do
+			ownedCount = ownedCount + 1
+		end
+		local limit = (Extra.UnitConfig and tonumber(Extra.UnitConfig.StorageLimit)) or 100
+		storageAvail = math.max(0, limit - ownedCount)
+		if creditsAvail >= count then
+			coinCost = 0
+		elseif Extra.UnitGachaConfig and Extra.UnitGachaConfig.CoinCostFor then
+			local lv = tonumber(pData.Level) or GetPlayerNumericLevel(pData)
+			local floor = tonumber(pData.PullPriceFloor) or 1
+			coinCost = tonumber(Extra.UnitGachaConfig.CoinCostFor(lv, floor, count)) or 0
+		end
+	end
+
+	if storageAvail ~= nil and storageAvail < count then
+		local msg = "Kho Unit đầy (còn " .. tostring(storageAvail) .. " chỗ)"
+		ShopSys.StopSummonUnitToggle(msg)
+		ShopSys.Notify("Summon Unit", msg .. " — Đã tự tắt!", true, 4)
+		return 0
+	end
+
+	local coinsHave = tonumber(pData.Coin) or 0
+	if coinCost and coinsHave < coinCost then
+		ShopSys.Lines.unit = "Thiếu Coins (" .. QuestSys.FormatNumberGrouped(coinCost) .. ")"
+		return 1.5
+	end
+
+	local ctrlReq = (type(Extra.UnitGachaController) == "table" and type(Extra.UnitGachaController._requestId) == "number")
+		and math.floor(Extra.UnitGachaController._requestId) or 0
+	ShopSys.UnitRequestId = math.max(ShopSys.UnitRequestId, ctrlReq) + 1
+	if ShopSys.UnitRequestId >= 4000000000 then
+		ShopSys.UnitRequestId = 1
+	end
+	local reqId = ShopSys.UnitRequestId
+	if type(Extra.UnitGachaController) == "table" then
+		Extra.UnitGachaController._requestId = reqId
+	end
+
+	ShopSys.RequestInFlight.unit = true
+	ShopSys.NextActionAt.unit = os.clock() + ShopSys.UnitSummonCooldownSec
+
+	local okPull, res = pcall(function()
+		return Extra.UnitGachaPackets.Pull:Fire(count, reqId)
+	end)
+
+	if (not okPull or type(res) ~= "table") and Extra.UnitGachaPackets.Recover then
+		local attempts = (Extra.UnitGachaConfig and Extra.UnitGachaConfig.Recover and Extra.UnitGachaConfig.Recover.Attempts) or 5
+		for _ = 1, attempts do
+			task.wait(1.0)
+			if not ShopSys.SummonUnitEnabled or State.IsCleaningUp then
+				break
+			end
+			local okRec, recRes = pcall(function()
+				return Extra.UnitGachaPackets.Recover:Fire(reqId)
+			end)
+			if okRec and type(recRes) == "table" and recRes.reason ~= "pending" and recRes.reason ~= "none" then
+				res = recRes
+				break
+			end
+		end
+	end
+
+	ShopSys.RequestInFlight.unit = false
+
+	if type(res) == "table" and res.ok then
+		local bestEntry = nil
+		local bestRank = -1
+		for _, item in ipairs(res.results or {}) do
+			local rk = SHOP_RARITY_RANK[item.rarity or "Common"] or 0
+			if rk > bestRank then
+				bestRank = rk
+				bestEntry = item
+			end
+		end
+		if bestEntry then
+			ShopSys.Lines.unit = string.format("Ra x%d: %s [%s]", count, ShopSys.GetUnitDisplayName(bestEntry.unit_id), tostring(bestEntry.rarity or "Common"))
+		else
+			ShopSys.Lines.unit = string.format("Đã Summon x%d thành công!", count)
+		end
+		local freshData = ShopSys.FetchPlayerData()
+		ShopSys.RefreshRerollUnitOptions(freshData)
+		ShopSys.NextActionAt.unit = os.clock() + ShopSys.UnitSummonCooldownSec
+		return ShopSys.UnitSummonCooldownSec
+	end
+
+	local reason = type(res) == "table" and tostring(res.reason or "error") or "timeout"
+	if reason == "storage_full" then
+		ShopSys.StopSummonUnitToggle("Kho Unit đầy")
+		ShopSys.Notify("Summon Unit", "Kho Unit đã đầy — Đã tự tắt!", true, 4)
+		return 0
+	elseif reason == "locked" or reason == "fishing_locked" then
+		ShopSys.Lines.unit = "Đang câu cá, chờ..."
+		return 1.2
+	elseif reason == "insufficient_coin" then
+		ShopSys.Lines.unit = "Không đủ Coins"
+		return 1.5
+	end
+
+	ShopSys.Lines.unit = "Thử lại (" .. reason .. ")"
+	ShopSys.NextActionAt.unit = os.clock() + 1.5
+	return 1.5
+end
+
+function ShopSys.StepRerollSkill()
+	if not Extra.UnitPackets or not Extra.UnitPackets.SkillRoll then
+		ShopSys.StopRerollSkillToggle("Thiếu UnitPackets.SkillRoll")
+		return 0
+	end
+
+	local pData = ShopSys.FetchPlayerData()
+	if not pData then
+		return 1.0
+	end
+	ShopSys.RefreshRerollUnitOptions(pData)
+
+	local uid = ShopSys.SelectedRerollUnitUid
+	local owned = type(pData.Units) == "table" and type(pData.Units.Owned) == "table" and pData.Units.Owned or nil
+	local unitRec = (uid and owned) and owned[uid] or nil
+	if not unitRec then
+		ShopSys.StopRerollSkillToggle("Chưa chọn Unit hợp lệ")
+		ShopSys.Notify("Roll Skill", "Chưa có Unit hoặc Unit đã chọn không còn trong kho — Đã dừng!", true, 3.5)
+		return 0
+	end
+
+	local hasTarget = next(ShopSys.TargetRerollSkills) ~= nil
+	-- Safety: never roll away a selected target skill that the unit already has
+	if hasTarget and ShopSys.CheckTargetSkillHitAndStop(pData) then
+		return 0
+	end
+
+	local now = os.clock()
+	local remWait = (ShopSys.NextActionAt.reroll or 0) - now
+	if remWait > 0 then
+		return math.min(0.5, remWait)
+	end
+	if ShopSys.RequestInFlight.reroll then
+		return 0.05
+	end
+
+	if ShopSys.IsFishingBusy() then
+		ShopSys.Lines.reroll = "Đang câu cá, chờ xong lượt..."
+		return 0.5
+	end
+
+	local credits = (type(pData.UnitGacha) == "table" and tonumber(pData.UnitGacha.SkillRollCredits)) or 0
+	local gemCost = (credits >= 1) and 0 or ((Extra.UnitConfig and tonumber(Extra.UnitConfig.SkillRerollCostGem)) or 50)
+	local gemsHave = tonumber(pData.Gem) or 0
+	if gemCost > 0 and gemsHave < gemCost then
+		local msg = string.format("Hết Gem (%d/%d)", math.floor(gemsHave), math.floor(gemCost))
+		ShopSys.StopRerollSkillToggle(msg)
+		ShopSys.Notify("Roll Skill", "Không đủ Gem (" .. math.floor(gemsHave) .. "/" .. math.floor(gemCost) .. " Gem) — Đã dừng!", true, 3.5)
+		return 0
+	end
+
+	ShopSys.RequestInFlight.reroll = true
+	local okRoll, res = pcall(function()
+		return Extra.UnitPackets.SkillRoll:Fire(uid)
+	end)
+	ShopSys.RequestInFlight.reroll = false
+
+	if okRoll and type(res) == "table" and res.ok then
+		local rolledId = res.skill_id
+		ShopSys.PredictedUnitSkill[uid] = { skillId = rolledId, at = os.clock() }
+		local skLabel = ShopSys.GetSkillDisplayWithRarity(rolledId)
+		local hasTargetNow = next(ShopSys.TargetRerollSkills) ~= nil
+		ShopSys.UpdateRerollSkillStatus(pData)
+
+		if hasTargetNow and type(rolledId) == "string" and ShopSys.TargetRerollSkills[rolledId] then
+			ShopSys.StopRerollSkillToggle("Trúng " .. skLabel .. "!")
+			ShopSys.Notify("Roll Skill", "Đã quay trúng " .. skLabel .. " — Tự động ngừng!", false, 4.5)
+			return 0
+		end
+
+		local cd = hasTargetNow and ShopSys.RerollFastCooldownSec or ShopSys.RerollNoTargetCooldownSec
+		ShopSys.Lines.reroll = "Ra: " .. skLabel
+		ShopSys.NextActionAt.reroll = os.clock() + cd
+		return math.min(0.5, cd)
+	end
+
+	local reason = type(res) == "table" and tostring(res.reason or "error") or "request_timeout"
+	if reason == "insufficient_gem" then
+		ShopSys.StopRerollSkillToggle("Không đủ Gem")
+		ShopSys.Notify("Roll Skill", "Không đủ Gem — Đã dừng!", true, 3.5)
+		return 0
+	elseif reason == "not_owned" then
+		ShopSys.StopRerollSkillToggle("Unit không còn tồn tại")
+		ShopSys.Notify("Roll Skill", "Unit không còn trong kho — Đã dừng!", true, 3.5)
+		return 0
+	elseif reason == "fishing_locked" or reason == "locked" then
+		ShopSys.Lines.reroll = "Đang câu cá, chờ..."
+		return 0.5
+	end
+
+	ShopSys.Lines.reroll = "Thử lại (" .. reason .. ")"
+	local retryWait = 0.6
+	ShopSys.NextActionAt.reroll = os.clock() + retryWait
+	return retryWait
+end
+
+function ShopSys.UpdateRerollSkillStatus(pData)
+	if not ShopSys.RerollSkillStatusLabel then
+		return
+	end
+	pData = pData or ShopSys.FetchPlayerData()
+	local uid = ShopSys.SelectedRerollUnitUid
+	local unitsTbl = type(pData) == "table" and type(pData.Units) == "table" and pData.Units or nil
+	local owned = unitsTbl and type(unitsTbl.Owned) == "table" and unitsTbl.Owned or nil
+	local rec = (uid and owned) and owned[uid] or nil
+
+	local skillText = "--"
+	if rec then
+		local curSkillId = ShopSys.GetUnitCurrentSkillId(pData, uid)
+		if type(curSkillId) == "string" and curSkillId ~= "" and curSkillId ~= "None" then
+			skillText = ShopSys.GetSkillDisplayWithRarity(curSkillId)
+		end
+	end
+
+	local msg = "Skill: " .. skillText
+	if msg ~= ShopSys.LastRenderedRerollSkillStatus then
+		ShopSys.LastRenderedRerollSkillStatus = msg
+		ShopSys.RerollSkillStatusLabel:Set(msg)
+	end
+end
+
+function ShopSys.SyncUnitReroll(pData)
+	if not pData then
+		return
+	end
+	ShopSys.RefreshRerollUnitOptions(pData)
+	if ShopSys.RerollSkillEnabled then
+		ShopSys.CheckTargetSkillHitAndStop(pData)
+	end
+	ShopSys.UpdateRerollSkillStatus(pData)
 end
 
 function ShopSys.SetFeatureEnabled(key, enabledField, lineName, enabled, stepFn)
@@ -8211,12 +8837,22 @@ function ShopSys.SetFeatureEnabled(key, enabledField, lineName, enabled, stepFn)
 	end
 	ShopSys[enabledField] = on
 	if on then
+		if ShopSys.AutoStopReason then
+			ShopSys.AutoStopReason[key] = nil
+		end
+		if ShopSys.NextActionAt and ShopSys.NextActionAt[key] ~= nil then
+			ShopSys.NextActionAt[key] = 0
+		end
 		ShopSys.Lines[key] = "Đang chạy (" .. lineName .. ")"
 		ShopSys.UpdateStatus()
 		ShopSys.StartLoop(key, enabledField, stepFn)
 	else
 		ShopSys.Tokens[key] = (ShopSys.Tokens[key] or 0) + 1
-		ShopSys.Lines[key] = "Tắt"
+		local stopMsg = ShopSys.AutoStopReason and ShopSys.AutoStopReason[key] or nil
+		if ShopSys.AutoStopReason then
+			ShopSys.AutoStopReason[key] = nil
+		end
+		ShopSys.Lines[key] = stopMsg or "Tắt"
 		ShopSys.UpdateStatus()
 	end
 end
@@ -8231,14 +8867,22 @@ end
 
 function ShopSys.SetOceanChestEnabled(v)
 	ShopSys.SetFeatureEnabled("ocean", "OceanChestEnabled", "Auto Ocean Chest", v, function()
-		return ShopSys.StepChest("crate_ocean_chest", ShopSys.OceanMode, "ocean")
+		return ShopSys.StepChest("crate_ocean_chest", ShopSys.ChestMode, "ocean")
 	end)
 end
 
 function ShopSys.SetDragonChestEnabled(v)
 	ShopSys.SetFeatureEnabled("dragon", "DragonChestEnabled", "Auto Dragon Chest", v, function()
-		return ShopSys.StepChest("crate_dragon_chest", ShopSys.DragonMode, "dragon")
+		return ShopSys.StepChest("crate_dragon_chest", ShopSys.ChestMode, "dragon")
 	end)
+end
+
+function ShopSys.SetSummonUnitEnabled(v)
+	ShopSys.SetFeatureEnabled("unit", "SummonUnitEnabled", "Summon Unit", v, ShopSys.StepSummonUnit)
+end
+
+function ShopSys.SetRerollSkillEnabled(v)
+	ShopSys.SetFeatureEnabled("reroll", "RerollSkillEnabled", "Roll Skill", v, ShopSys.StepRerollSkill)
 end
 
 function ShopSys.StopAll()
@@ -8246,6 +8890,8 @@ function ShopSys.StopAll()
 	ShopSys.SetSkillMasterEnabled(false)
 	ShopSys.SetOceanChestEnabled(false)
 	ShopSys.SetDragonChestEnabled(false)
+	ShopSys.SetSummonUnitEnabled(false)
+	ShopSys.SetRerollSkillEnabled(false)
 end
 
 ShopSys.BuildRodOptions()
@@ -8656,41 +9302,41 @@ local function SetupPacketHooks()
 				return
 			end
 
-			local recastDelay = (FishingConfig and FishingConfig.AutoFishing and FishingConfig.AutoFishing.RecastDelay) or 1.0
 			local confirmDelay = (FishingConfig and FishingConfig.Loot and FishingConfig.Loot.ConfirmReadyDelay) or 0.75
 
 			if caught then
 				State.CaughtCount = State.CaughtCount + 1
 				SetPhase("Caught", "Câu thành công: " .. caughtName)
-				local waitReset = recastDelay + 0.25
+				local waitReset = 0.22
 				if not autoSold and FishingPackets.FishLootConfirm then
 					State.PendingLootConfirm = true
-					waitReset = confirmDelay + recastDelay + 0.35
-					ScheduleDelay("LootConfirm", confirmDelay + 0.1, function()
+					local sendConfirmAt = confirmDelay + 0.05
+					waitReset = confirmDelay + 0.15
+					ScheduleDelay("LootConfirm", sendConfirmAt, function()
 						if FlushPendingLootConfirm() then
-							MarkCastCooldown(0.45)
+							MarkCastCooldown(0.10, true)
 						end
 					end)
 				else
 					State.PendingLootConfirm = false
-					MarkCastCooldown(recastDelay)
+					MarkCastCooldown(0.18, true)
 				end
 				ScheduleDelay("PostResultReset", waitReset, function()
 					if State.Enabled and (State.Phase == "Caught" or State.Phase == "Escaped") then
 						ClearTargetFishHud()
 						SetPhase("Idling", "Chuẩn bị quăng cần tiếp...")
-						MarkCastCooldown(0.2)
+						MarkCastCooldown(0.05, true)
 					end
 				end)
 			else
 				State.PendingLootConfirm = false
 				SetPhase("Escaped", "Cá sổng! Chuẩn bị quăng lại...")
-				MarkCastCooldown(recastDelay + 0.25)
-				ScheduleDelay("PostResultReset", recastDelay + 0.6, function()
+				MarkCastCooldown(0.20, true)
+				ScheduleDelay("PostResultReset", 0.25, function()
 					if State.Enabled and (State.Phase == "Caught" or State.Phase == "Escaped") then
 						ClearTargetFishHud()
 						SetPhase("Idling", "Chuẩn bị quăng cần tiếp...")
-						MarkCastCooldown(0.15)
+						MarkCastCooldown(0.05, true)
 					end
 				end)
 			end
@@ -8720,15 +9366,15 @@ local function SetupPacketHooks()
 						FishingPackets.FishCancel:Fire()
 					end)
 				end
-				MarkCastCooldown(1.15)
+				MarkCastCooldown(0.45 + 0.15 * math.min(State.ConsecutiveCastResets, 4), true)
 			elseif reasonStr == "NoRodEquipped" then
 				EnsureRodEquipped()
-				MarkCastCooldown(0.8)
+				MarkCastCooldown(0.35, true)
 			elseif reasonStr == "SatchelFull" and State.AutoSellEnabled and not State.IsSelling then
 				MarkCastCooldown(1.5)
 				StartAutoSellRoutine(true)
 			else
-				MarkCastCooldown(0.85)
+				MarkCastCooldown(0.35, true)
 			end
 			if reasonStr == "RaidSpotTaken" or reasonStr == "RaidNoSpot" then
 				if RaidSys and RaidSys.LastCastSpot then
@@ -9238,7 +9884,7 @@ local function StartMainLoop()
 
 		if State.Phase == "Idling" then
 			if not State.IsFlying and now >= State.NextCastAt then
-				State.NextCastAt = now + 0.6
+				State.NextCastAt = now + 0.15
 				PerformAutoCast()
 			end
 		elseif State.Phase == "Casting" then
@@ -10687,6 +11333,7 @@ local W = L:Window({
 	Subtitle = "MASTER FISHING",
 	Config = "BakhiHub_FishingSkill"
 })
+ShopSys.Window = W
 
 local Hud = {}
 Hud.IsMobile = UI.uis.TouchEnabled and not UI.uis.MouseEnabled
@@ -11104,17 +11751,103 @@ ShopSys.TabShop:Toggle({
 	end
 })
 
-ShopSys.TabShop:Section({ Name = "Auto Ocean Chest" })
+ShopSys.TabShop:Section({ Name = "Unit & Skill" })
+
+ShopSys.RefreshRerollUnitOptions()
+
+ShopSys.TabShop:Dropdown({
+	Name = "Summon Mode",
+	Options = { "x1", "x10" },
+	Multi = false,
+	Default = "x1",
+	Flag = "shop_unit_mode",
+	Callback = function(selected)
+		if selected == "x1" or selected == "x10" then
+			ShopSys.UnitMode = selected
+		end
+	end
+})
+
+ShopSys.SummonUnitToggle = ShopSys.TabShop:Toggle({
+	Name = "Summon Unit",
+	Default = false,
+	Flag = "shop_auto_summon_unit",
+	Callback = function(v)
+		ShopSys.SetSummonUnitEnabled(v)
+	end
+})
+
+ShopSys.RerollUnitDropdown = ShopSys.TabShop:Dropdown({
+	Name = "Select Unit",
+	Width = 196,
+	Options = ShopSys.RerollUnitOptions,
+	Multi = false,
+	Default = ShopSys.RerollUnitOptions[1],
+	Flag = "shop_reroll_unit",
+	Callback = function(selected)
+		if type(selected) == "string" and ShopSys.RerollUnitLabelToUid[selected] then
+			ShopSys.SelectedRerollUnitUid = ShopSys.RerollUnitLabelToUid[selected]
+		else
+			ShopSys.SelectedRerollUnitUid = nil
+		end
+		ShopSys.RefreshRerollSkillOptions(ShopSys.FetchPlayerData(), true)
+		ShopSys.UpdateRerollSkillStatus()
+	end
+})
+
+ShopSys.RerollSkillDropdown = ShopSys.TabShop:Dropdown({
+	Name = "Select Target Skill",
+	Width = 196,
+	Options = ShopSys.RerollSkillOptions,
+	Multi = true,
+	Default = {},
+	Flag = "shop_reroll_target_skills",
+	Callback = function(selectedList)
+		local nextMap = {}
+		if type(selectedList) == "table" then
+			for _, label in ipairs(selectedList) do
+				local sid = ShopSys.RerollSkillLabelToId[label]
+				if type(sid) == "string" then
+					nextMap[sid] = true
+				end
+			end
+		end
+		ShopSys.TargetRerollSkills = nextMap
+		if ShopSys.RerollSkillEnabled then
+			if next(nextMap) ~= nil then
+				ShopSys.NextActionAt.reroll = 0
+			end
+			ShopSys.CheckTargetSkillHitAndStop()
+		end
+	end
+})
+
+ShopSys.RerollSkillToggle = ShopSys.TabShop:Toggle({
+	Name = "Roll Skill",
+	Default = false,
+	Flag = "shop_auto_reroll_skill",
+	Callback = function(v)
+		ShopSys.SetRerollSkillEnabled(v)
+	end
+})
+
+ShopSys.RerollSkillStatusLabel = ShopSys.TabShop:Label({
+	Text = "Skill: --",
+})
+
+ShopSys.UpdateRerollSkillStatus()
+
+ShopSys.TabShop:Section({ Name = "Chest" })
 
 ShopSys.TabShop:Dropdown({
 	Name = "Mode",
 	Options = { "x1", "x10" },
 	Multi = false,
 	Default = "x1",
-	Flag = "shop_ocean_mode",
+	Flag = "shop_chest_mode",
 	Callback = function(selected)
 		if selected == "x1" or selected == "x10" then
-			ShopSys.OceanMode = selected
+			ShopSys.ChestMode = selected
 			ShopSys.UpdateStatus()
 		end
 	end
@@ -11126,22 +11859,6 @@ ShopSys.TabShop:Toggle({
 	Flag = "shop_auto_ocean_chest",
 	Callback = function(v)
 		ShopSys.SetOceanChestEnabled(v)
-	end
-})
-
-ShopSys.TabShop:Section({ Name = "Auto Dragon Chest" })
-
-ShopSys.TabShop:Dropdown({
-	Name = "Mode",
-	Options = { "x1", "x10" },
-	Multi = false,
-	Default = "x1",
-	Flag = "shop_dragon_mode",
-	Callback = function(selected)
-		if selected == "x1" or selected == "x10" then
-			ShopSys.DragonMode = selected
-			ShopSys.UpdateStatus()
-		end
 	end
 })
 
@@ -11265,6 +11982,282 @@ Tabs.Settings:Button({
 	end
 })
 
+local ServerHopSys = {
+	Busy = false,
+	Token = 0,
+	FailConn = nil,
+}
+
+function ServerHopSys.DisconnectFail()
+	if ServerHopSys.FailConn then
+		pcall(function()
+			ServerHopSys.FailConn:Disconnect()
+		end)
+		ServerHopSys.FailConn = nil
+	end
+end
+
+function ServerHopSys.Notify(msg, isErr, duration)
+	if W and W.Notify then
+		W:Notify({
+			Title = "Server Hop",
+			Text = tostring(msg or ""),
+			Error = isErr == true,
+			Time = duration or 3,
+		})
+	end
+end
+
+function ServerHopSys.GetRequestFn()
+	return ResolveExecFn("request", request)
+		or ResolveExecFn("http_request", http_request)
+		or (type(syn) == "table" and syn.request)
+		or (type(http) == "table" and http.request)
+		or (type(fluxus) == "table" and fluxus.request)
+end
+
+function ServerHopSys.HttpGetJson(url)
+	local body = nil
+	local requestFn = ServerHopSys.GetRequestFn()
+	if type(requestFn) == "function" then
+		local ok, res = pcall(function()
+			return requestFn({
+				Url = url,
+				Method = "GET",
+				Headers = { ["Accept"] = "application/json" },
+			})
+		end)
+		if ok and type(res) == "table" then
+			local status = tonumber(res.StatusCode or res.status or res.Status)
+			if status == 429 then
+				return nil, "Roblox API giới hạn tốc độ (429), thử lại sau vài giây."
+			elseif status and status >= 400 then
+				return nil, "Lỗi HTTP " .. tostring(status)
+			end
+			body = res.Body or res.body
+		end
+	end
+
+	if type(body) ~= "string" or body == "" then
+		local okGet, raw = pcall(function()
+			return game:HttpGet(url)
+		end)
+		if okGet and type(raw) == "string" and raw ~= "" then
+			body = raw
+		end
+	end
+
+	if type(body) ~= "string" or body == "" then
+		return nil, "Executor không hỗ trợ HTTP Request hoặc không lấy được danh sách server."
+	end
+
+	local okDec, decoded = pcall(function()
+		return HttpService:JSONDecode(body)
+	end)
+	if not okDec or type(decoded) ~= "table" then
+		return nil, "Dữ liệu server từ Roblox không hợp lệ."
+	end
+	if type(decoded.errors) == "table" and #decoded.errors > 0 and type(decoded.data) ~= "table" then
+		return nil, tostring(decoded.errors[1].message or "Roblox API trả về lỗi.")
+	end
+	return decoded, nil
+end
+
+function ServerHopSys.FetchCandidates(onlyOnePlayer)
+	local placeId = tostring(game.PlaceId)
+	local curJob = tostring(game.JobId or "")
+	local cursor = nil
+	local onePlayer = {}
+	local allAvailable = {}
+	local minPlaying = nil
+	local maxPages = 4
+
+	for page = 1, maxPages do
+		local url = "https://games.roblox.com/v1/games/"
+			.. placeId
+			.. "/servers/Public?sortOrder=Asc&limit=100"
+			.. (cursor and ("&cursor=" .. HttpService:UrlEncode(cursor)) or "")
+
+		local data, err = ServerHopSys.HttpGetJson(url)
+		if not data then
+			if #onePlayer > 0 or #allAvailable > 0 then
+				break
+			end
+			return nil, nil, err
+		end
+
+		local pageList = type(data.data) == "table" and data.data or {}
+		local highestOnPage = nil
+		for _, srv in ipairs(pageList) do
+			if type(srv) == "table" then
+				local playing = tonumber(srv.playing)
+				local maxPlr = tonumber(srv.maxPlayers)
+				local id = srv.id
+				if playing then
+					highestOnPage = (highestOnPage == nil or playing > highestOnPage) and playing or highestOnPage
+				end
+				if type(id) == "string" and id ~= "" and id ~= curJob and playing and maxPlr and playing >= 1 and playing < maxPlr then
+					minPlaying = (minPlaying == nil or playing < minPlaying) and playing or minPlaying
+					local entry = {
+						id = id,
+						playing = playing,
+						maxPlayers = maxPlr,
+					}
+					table.insert(allAvailable, entry)
+					if playing == 1 then
+						table.insert(onePlayer, entry)
+					end
+				end
+			end
+		end
+
+		if onlyOnePlayer and #onePlayer > 0 then
+			break
+		end
+		if not onlyOnePlayer and #allAvailable > 0 then
+			break
+		end
+		if onlyOnePlayer and highestOnPage and highestOnPage > 1 then
+			break
+		end
+
+		local nextCursor = data.nextPageCursor
+		if type(nextCursor) ~= "string" or nextCursor == "" then
+			break
+		end
+		cursor = nextCursor
+		if page < maxPages then
+			task.wait(0.25)
+		end
+	end
+
+	local chosen = onlyOnePlayer and onePlayer or allAvailable
+	for i = #chosen, 2, -1 do
+		local j = math.random(i)
+		chosen[i], chosen[j] = chosen[j], chosen[i]
+	end
+	if not onlyOnePlayer then
+		table.sort(chosen, function(a, b)
+			return a.playing < b.playing
+		end)
+	end
+
+	return chosen, minPlaying, nil
+end
+
+function ServerHopSys.Hop(onlyOnePlayer)
+	if ServerHopSys.Busy then
+		ServerHopSys.Notify("Đang tìm / chuyển server, vui lòng chờ...", false, 2.5)
+		return
+	end
+	if not TeleportService then
+		ServerHopSys.Notify("Không truy cập được TeleportService.", true, 3)
+		return
+	end
+
+	ServerHopSys.Busy = true
+	ServerHopSys.Token = (ServerHopSys.Token or 0) + 1
+	local myToken = ServerHopSys.Token
+	ServerHopSys.DisconnectFail()
+
+	ServerHopSys.Notify(
+		onlyOnePlayer and "Đang tìm server 1 người..." or "Đang tìm server ít người nhất...",
+		false,
+		2.5
+	)
+
+	task.spawn(function()
+		local list, minPlaying, err = ServerHopSys.FetchCandidates(onlyOnePlayer)
+		if State.IsCleaningUp or myToken ~= ServerHopSys.Token then
+			return
+		end
+
+		if err then
+			ServerHopSys.Busy = false
+			ServerHopSys.Notify(err, true, 3.5)
+			return
+		end
+
+		if not list or #list == 0 then
+			ServerHopSys.Busy = false
+			if onlyOnePlayer then
+				local hint = minPlaying
+					and ("Hiện không có server 1 người (ít nhất: " .. tostring(minPlaying) .. " người). Hãy dùng Hop Lowest Server!")
+					or "Hiện không tìm thấy server 1 người nào khả dụng."
+				ServerHopSys.Notify(hint, true, 4)
+			else
+				ServerHopSys.Notify("Không tìm thấy server trống khác để chuyển.", true, 3.5)
+			end
+			return
+		end
+
+		if W and W._autoSaveLoad and not W._justReset and W.SaveConfig then
+			pcall(W.SaveConfig, W, true)
+		end
+
+		local maxAttempts = math.min(#list, 5)
+		local attemptIdx = 0
+
+		local function tryNext()
+			if State.IsCleaningUp or myToken ~= ServerHopSys.Token then
+				ServerHopSys.DisconnectFail()
+				return
+			end
+			attemptIdx = attemptIdx + 1
+			if attemptIdx > maxAttempts then
+				ServerHopSys.DisconnectFail()
+				ServerHopSys.Busy = false
+				ServerHopSys.Notify("Không thể vào các server vừa tìm (đầy hoặc bị từ chối).", true, 3.5)
+				return
+			end
+			local target = list[attemptIdx]
+			ServerHopSys.Notify(
+				string.format("Đang vào server (%d/%d người) [%d/%d]...", target.playing, target.maxPlayers, attemptIdx, maxAttempts),
+				false,
+				2.5
+			)
+			local okTel = pcall(function()
+				TeleportService:TeleportToPlaceInstance(game.PlaceId, target.id, LocalPlayer)
+			end)
+			if not okTel then
+				task.delay(0.35, tryNext)
+			end
+		end
+
+		ServerHopSys.FailConn = TeleportService.TeleportInitFailed:Connect(function(player)
+			if player ~= LocalPlayer or State.IsCleaningUp or myToken ~= ServerHopSys.Token then
+				return
+			end
+			task.delay(0.4, tryNext)
+		end)
+
+		task.delay(20, function()
+			if myToken == ServerHopSys.Token and ServerHopSys.Busy and not State.IsCleaningUp then
+				ServerHopSys.DisconnectFail()
+				ServerHopSys.Busy = false
+			end
+		end)
+
+		tryNext()
+	end)
+end
+
+Tabs.Settings:Section({ Name = "Server" })
+
+Tabs.Settings:Button({
+	Name = "Hop 1 Player Server",
+	Callback = function()
+		ServerHopSys.Hop(true)
+	end
+})
+
+Tabs.Settings:Button({
+	Name = "Hop Lowest Server",
+	Callback = function()
+		ServerHopSys.Hop(false)
+	end
+})
+
 table.insert(OnToggleChangedCallbacks, function(isOn, reason)
 	if Tabs.UnifiedToggle and Tabs.UnifiedToggle:Get() ~= isOn then
 		Tabs.UnifiedToggle:Set(isOn)
@@ -11366,6 +12359,7 @@ task.spawn(function()
 				if not State.AutoRaidEnabled then
 					pcall(RaidSys.ComputeIdleStatus, pData)
 				end
+				pcall(ShopSys.SyncUnitReroll, pData)
 			end
 		end
 
@@ -11481,6 +12475,9 @@ _G.BakhiFishingCleanup = function()
 		end
 	end
 	QuestSys.ManualTeleToken = (QuestSys.ManualTeleToken or 0) + 1
+	ServerHopSys.Token = (ServerHopSys.Token or 0) + 1
+	ServerHopSys.Busy = false
+	ServerHopSys.DisconnectFail()
 	State.ManualTeleportBusy = false
 	QuestSys.HideTeleportLoading(nil, true)
 	if QuestSys.LoadingState and QuestSys.LoadingState.gui then
